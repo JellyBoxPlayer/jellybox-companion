@@ -1,10 +1,14 @@
 # JellyBox Companion
 
-Runs next to your Jellyfin, Emby or Navidrome server. Its first feature is
-**JellyBox Import**: drop in a folder, an archive or a disc image with its `.cue`
-file. The companion splits the image into tracks, converts them if you asked for
-it, finds the album on MusicBrainz, writes tags and cover art, and copies the
-finished album into your music folder.
+JellyBox Companion is a small app that runs next to your Navidrome, Jellyfin, Emby or any other server and does these things(adding as I'm developing them)
+
+## Cue splitting
+Cue splitting import allows you to drag & drop cue/flac files, folder or zip archive. Companion app will unpack it, parse, split, enrich with meta data from musicbrainz and move them into your music folder. If you haven't wired your server to companion then server will auto scan and import new files on next scan schedule. if you wired - companion will force rescan.
+
+## Importing & Enrichment
+
+Drag & drop any folder, zip archive or just a file to companion. App will identify your files, enrich metadata and put them into your music folder for your server to pick it up
+
 
 ## Docker
 
