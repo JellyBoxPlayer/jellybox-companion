@@ -64,6 +64,12 @@ Every setting is a flag or the matching environment variable.
 make test                # Go tests (some use ffmpeg when it is installed)
 make build               # web page + binary in bin/
 cd web && npm run dev    # page with hot reload, talks to the companion on :4550
+make dist VERSION=v0.1.0 # release archives for every platform in dist/
 ```
+
+Pushing a `v*` tag builds the Docker image for amd64 and arm64, pushes it to
+`ghcr.io/jellyboxplayer/jellybox-companion`, and attaches the archives to a GitHub
+release. Tags with a dash (`v0.2.0-beta.1`) are marked as pre-releases and don't
+move `latest`.
 
 Licence: AGPL-3.0.
