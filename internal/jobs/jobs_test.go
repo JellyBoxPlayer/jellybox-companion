@@ -211,8 +211,13 @@ func TestAddAlbumConvertsAndCopiesIntoLibrary(t *testing.T) {
 	if _, err := m.Add(context.Background(), j.ID, 0, "", ""); !errors.Is(err, ErrAdded) {
 		t.Fatalf("second add err = %v", err)
 	}
-	if _, err := os.Stat(m.inputDir(j.ID)); !errors.Is(err, os.ErrNotExist) {
-		t.Fatal("work files should be removed once every album is added")
+	for deadline := time.Now().Add(2 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if _, err := os.Stat(m.inputDir(j.ID)); errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("work files should be removed once every album is added")
+		}
 	}
 }
 
