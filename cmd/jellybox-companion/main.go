@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -40,6 +41,17 @@ func main() {
 	}
 }
 
+func dataDirError(cfg config.Config, err error) error {
+	if !errors.Is(err, fs.ErrPermission) && !strings.Contains(err.Error(), "unable to open database file") {
+		return err
+	}
+	fix := fmt.Sprintf("Let the user running the companion (uid %d) write to %s, or set DATA_DIR to another folder.", os.Getuid(), cfg.DataDir)
+	if cfg.InContainer {
+		fix = fmt.Sprintf("The folder mounted at %s belongs to another user, often root because Docker created it. On the host, run `sudo chown -R %d:%d <that folder>`, or set user: in the compose file to the folder's owner. Then start the container again.", cfg.DataDir, os.Getuid(), os.Getgid())
+	}
+	return fmt.Errorf("can't write to %s: %w\n%s", cfg.DataDir, err, fix)
+}
+
 func run() error {
 	if len(os.Args) > 1 && os.Args[1] == "reset-password" {
 		cfg, err := config.Load(os.Args[2:])
@@ -64,12 +76,15 @@ func run() error {
 
 	for _, dir := range []string{cfg.DataDir, cfg.WorkDir} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return fmt.Errorf("can't create %s: %w", dir, err)
+			return dataDirError(cfg, err)
 		}
+	}
+	if err := runAsMusicOwner(cfg, log); err != nil {
+		return err
 	}
 	st, err := store.Open(cfg.DataDir)
 	if err != nil {
-		return err
+		return dataDirError(cfg, err)
 	}
 	defer st.Close()
 
@@ -100,8 +115,6 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	srv.StartCache()
-	defer srv.Close()
 	h, err := srv.Handler()
 	if err != nil {
 		return err

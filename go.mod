@@ -5,16 +5,20 @@ go 1.26.11
 require (
 	github.com/gin-contrib/sessions v1.1.4
 	github.com/gin-gonic/gin v1.12.0
-	github.com/jellydator/ttlcache/v3 v3.4.1
 	github.com/mholt/archives v0.1.5
 	github.com/peterbourgon/ff/v3 v3.4.0
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/tus/tusd/v2 v2.10.4
 	github.com/ulule/limiter/v3 v3.11.2
 	github.com/wlynxg/chardet v1.0.5
+	go.senan.xyz/taglib v0.15.0
+	go.uploadedlobster.com/mbtypes v0.4.0
+	go.uploadedlobster.com/musicbrainzws2 v0.19.0
+	golang.org/x/crypto v0.61.0
 	golang.org/x/exp v0.0.0-20261109185158-a52e3aef5920
 	golang.org/x/sys v0.51.0
 	golang.org/x/text v0.45.0
+	golang.org/x/time v0.16.0
 	modernc.org/sqlite v1.64.0
 )
 
@@ -69,16 +73,11 @@ require (
 	github.com/ugorji/go/codec v1.3.1 // indirect
 	github.com/ulikunitz/xz v0.5.15 // indirect
 	go.mongodb.org/mongo-driver/v2 v2.8.0 // indirect
-	go.senan.xyz/taglib v0.15.0 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
-	go.uploadedlobster.com/mbtypes v0.4.0 // indirect
-	go.uploadedlobster.com/musicbrainzws2 v0.19.0 // indirect
 	go4.org v0.0.0-20230225012048-214862532bf5 // indirect
 	golang.org/x/arch v0.29.0 // indirect
-	golang.org/x/crypto v0.61.0 // indirect
 	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/time v0.16.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	modernc.org/libc v1.80.2 // indirect
 	modernc.org/mathutil v1.7.1 // indirect

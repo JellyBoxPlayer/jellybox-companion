@@ -13,14 +13,12 @@ import (
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
-	"github.com/jellydator/ttlcache/v3"
 	"github.com/tus/tusd/v2/pkg/handler"
 
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/accounts"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/app"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/events"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/jobs"
-	"github.com/JellyBoxPlayer/jellybox-companion/internal/media"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/uploads"
 )
 
@@ -38,7 +36,6 @@ type Server struct {
 	uploads  *uploads.Store
 	broker   *events.Broker
 	web      fs.FS
-	tokens   *ttlcache.Cache[string, media.User]
 	tus      *handler.Handler
 }
 
@@ -47,11 +44,7 @@ func New(a *app.App, acc *accounts.Service, jm *jobs.Manager, up *uploads.Store,
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{
-		app: a, accounts: acc, jobs: jm, uploads: up, broker: broker, web: web, tus: tus,
-		tokens: ttlcache.New(ttlcache.WithTTL[string, media.User](5 * time.Minute)),
-	}
-	return s, nil
+	return &Server{app: a, accounts: acc, jobs: jm, uploads: up, broker: broker, web: web, tus: tus}, nil
 }
 
 func (s *Server) Handler() (http.Handler, error) {
@@ -107,12 +100,6 @@ func (s *Server) Handler() (http.Handler, error) {
 	return r, nil
 }
 
-func (s *Server) Close() {
-	s.tokens.Stop()
-}
-
-func (s *Server) StartCache() { go s.tokens.Start() }
-
 func sessionKey(dataDir string) ([]byte, error) {
 	path := filepath.Join(dataDir, "session.key")
 	if b, err := os.ReadFile(path); err == nil && len(b) == 64 {
@@ -158,14 +145,13 @@ func sentence(err error) string {
 }
 
 func csrf(c *gin.Context) {
-	p, _ := c.Get(principalKey)
-	if pr, ok := p.(*principal); ok && pr.viaCookie && c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead && c.GetHeader(csrfHeader) != "1" {
-		fail(c, http.StatusForbidden, "csrf", "Missing request header.")
-		return
-	}
-	if p == nil && c.Request.Method == http.MethodPost && c.GetHeader(csrfHeader) != "1" && c.GetHeader("Origin") != "" {
-		fail(c, http.StatusForbidden, "csrf", "Missing request header.")
-		return
+	m := c.Request.Method
+	if m != http.MethodGet && m != http.MethodHead && c.GetHeader(csrfHeader) != "1" {
+		_, signedIn := c.Get(principalKey)
+		if signedIn || (m == http.MethodPost && c.GetHeader("Origin") != "") {
+			fail(c, http.StatusForbidden, "csrf", "Missing request header.")
+			return
+		}
 	}
 	c.Next()
 }

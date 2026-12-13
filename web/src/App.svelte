@@ -2,7 +2,7 @@
   import { api } from './lib/api.js'
   import { route, go } from './lib/route.svelte.js'
   import { connect } from './lib/jobs.svelte.js'
-  import { Card, Icon, Notice } from './lib/ui'
+  import { Icon, Notice } from './lib/ui'
   import Sidebar from './components/Sidebar.svelte'
   import SignupStep from './components/SignupStep.svelte'
   import LoginStep from './components/LoginStep.svelte'
@@ -63,17 +63,7 @@
     <span>JellyBox <span class="muted">Companion</span></span>
   </div>
   <main class="content">
-    {#if info.step === 'waiting'}
-      <Card>
-        <h2>Almost there</h2>
-        <p class="muted" style="margin:0">The companion's admin needs to finish setting it up before music can be imported.</p>
-      </Card>
-    {:else if !info.can_import}
-      <Card>
-        <h2>Importing is for admins</h2>
-        <p class="muted" style="margin:0">Only admins can add music right now.</p>
-      </Card>
-    {:else if page === '/history'}
+    {#if page === '/history'}
       <HistoryPage />
     {:else if page === '/settings/folder'}
       <FolderPage {info} onChange={refresh} />

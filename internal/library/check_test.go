@@ -129,3 +129,17 @@ func TestHumanBytes(t *testing.T) {
 		t.Fatalf("got %s", got)
 	}
 }
+
+func TestRootOwnedFolderNeverSuggestsRunningAsRoot(t *testing.T) {
+	root := owner{known: true, uid: 0, gid: 0, self: ids{uid: 1000, gid: 1000}}
+	for _, env := range []Env{{}, {InContainer: true}} {
+		fix := env.ownerFix("/music", root)
+		if strings.Contains(fix, `user: "0:0"`) || !strings.Contains(fix, "chown -R 1000:1000") {
+			t.Errorf("fix (container %v) = %q", env.InContainer, fix)
+		}
+	}
+	other := owner{known: true, uid: 1001, gid: 100, self: ids{uid: 1000, gid: 1000}}
+	if fix := (Env{InContainer: true}).ownerFix("/music", other); !strings.Contains(fix, `user: "1001:100"`) {
+		t.Errorf("fix for another owner = %q", fix)
+	}
+}

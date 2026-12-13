@@ -21,8 +21,12 @@ services:
       - ./jellybox-companion:/data     # jobs, settings, work files
     ports:
       - "4550:4550"
-    user: "1000:1000"                  # the owner of your music files
+    restart: unless-stopped
 ```
+
+The companion adds albums as the user who owns your music folder, the same way your
+media server's files end up there, so new albums get the same owner as the rest of
+your music. To pick the user yourself, add `user: "1000:1000"`.
 
 Open `http://<server>:4550` and create your account. The page checks the music
 folder and tells you what to change if something is wrong. Connecting the media

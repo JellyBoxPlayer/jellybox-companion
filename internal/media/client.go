@@ -86,18 +86,3 @@ func (c *Client) Do(ctx context.Context, method, path string, headers http.Heade
 func (c *Client) Get(ctx context.Context, path string, headers http.Header, out any) error {
 	return c.Do(ctx, http.MethodGet, path, headers, nil, out)
 }
-
-func TokenError(err error) error {
-	switch Status(err) {
-	case http.StatusUnauthorized, http.StatusForbidden:
-		return ErrBadToken
-	}
-	return unreachable(err)
-}
-
-func unreachable(err error) error {
-	if errors.Is(err, ErrUnreachable) {
-		return err
-	}
-	return fmt.Errorf("%w: %v", ErrUnreachable, err)
-}

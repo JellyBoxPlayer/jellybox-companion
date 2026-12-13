@@ -21,10 +21,9 @@ LABEL org.opencontainers.image.source=https://github.com/JellyBoxPlayer/jellybox
 LABEL org.opencontainers.image.licenses=AGPL-3.0-only
 RUN apk add --no-cache ffmpeg ca-certificates tzdata
 COPY --from=build /out/jellybox-companion /usr/local/bin/jellybox-companion
-COPY --from=build --chown=1000:1000 /out/data /data
+COPY --from=build /out/data /data
 COPY --from=build /out/music /music
 ENV JELLYBOX_CONTAINER=1 LIBRARY=/music DATA_DIR=/data
-USER 1000:1000
 EXPOSE 4550 7361/udp
 VOLUME /data
 ENTRYPOINT ["/usr/local/bin/jellybox-companion"]

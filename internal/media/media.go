@@ -4,22 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"net/url"
 	"strings"
 )
 
 var (
-	ErrBadToken    = errors.New("the server did not accept this token")
 	ErrUnreachable = errors.New("the server did not answer")
 	ErrNotThisType = errors.New("not this kind of server")
 )
-
-type User struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Admin bool   `json:"admin"`
-}
 
 type Info struct {
 	Type    string `json:"type"`
@@ -31,8 +23,6 @@ type Info struct {
 type Backend interface {
 	Type() string
 	Probe(ctx context.Context) (Info, error)
-	TokenFromRequest(r *http.Request) string
-	Validate(ctx context.Context, token string) (User, error)
 }
 
 type Factory func(c *Client) Backend

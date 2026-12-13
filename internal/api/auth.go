@@ -12,7 +12,6 @@ import (
 	"github.com/ulule/limiter/v3/drivers/store/memory"
 
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/accounts"
-	"github.com/JellyBoxPlayer/jellybox-companion/internal/media"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/store"
 )
 
@@ -26,16 +25,9 @@ const (
 var sessionRenewAfter = time.Hour
 
 type principal struct {
-	id        string
-	name      string
-	admin     bool
-	local     bool
-	token     string
-	viaCookie bool
-}
-
-func serverKey(s *media.Server) string {
-	return s.Type() + "|" + s.URL.String() + "|" + s.Info.ID
+	id    string
+	name  string
+	admin bool
 }
 
 func (s *Server) identify(c *gin.Context) {
@@ -48,7 +40,7 @@ func (s *Server) identify(c *gin.Context) {
 		}
 		if err == nil {
 			renewSession(sess)
-			c.Set(principalKey, &principal{id: u.ID, name: u.Username, admin: u.Admin, local: true, viaCookie: true})
+			c.Set(principalKey, &principal{id: u.ID, name: u.Username, admin: u.Admin})
 			c.Next()
 			return
 		}
@@ -57,37 +49,7 @@ func (s *Server) identify(c *gin.Context) {
 			sess.Save()
 		}
 	}
-	srv := s.app.Server()
-	if srv == nil {
-		c.Next()
-		return
-	}
-	if token := srv.TokenFromRequest(c.Request); token != "" {
-		u, err := s.validate(c, srv, token)
-		switch {
-		case errors.Is(err, media.ErrBadToken):
-			fail(c, http.StatusUnauthorized, "bad_token", "The media server did not accept this token.")
-			return
-		case err != nil:
-			fail(c, http.StatusBadGateway, "server_unreachable", "The media server did not answer.")
-			return
-		}
-		c.Set(principalKey, &principal{id: "srv_" + u.ID, name: u.Name, admin: u.Admin, token: token})
-	}
 	c.Next()
-}
-
-func (s *Server) validate(c *gin.Context, srv *media.Server, token string) (media.User, error) {
-	key := serverKey(srv) + "|" + token
-	if item := s.tokens.Get(key); item != nil {
-		return item.Value(), nil
-	}
-	u, err := srv.Validate(c.Request.Context(), token)
-	if err != nil {
-		return media.User{}, err
-	}
-	s.tokens.Set(key, u, 0)
-	return u, nil
 }
 
 func current(c *gin.Context) *principal {
@@ -118,21 +80,13 @@ func (s *Server) requireOwner(c *gin.Context) {
 }
 
 func (p *principal) owner() bool {
-	return p != nil && p.local && p.admin
-}
-
-func (p *principal) canImport() bool {
-	return p != nil && (p.local || p.admin)
+	return p != nil && p.admin
 }
 
 func (s *Server) requireImporter(c *gin.Context) {
 	p := current(c)
 	if p == nil {
 		fail(c, http.StatusUnauthorized, "sign_in", "Sign in first.")
-		return
-	}
-	if !p.canImport() {
-		fail(c, http.StatusForbidden, "not_allowed", "Only server admins can import music.")
 		return
 	}
 	if !s.app.LibrariesOK() {
@@ -212,19 +166,17 @@ func (s *Server) startSession(c *gin.Context, u accounts.User) {
 		fail(c, http.StatusInternalServerError, "session", "Could not save the session.")
 		return
 	}
-	c.JSON(http.StatusOK, (&principal{id: u.ID, name: u.Username, admin: u.Admin, local: true}).view())
+	c.JSON(http.StatusOK, (&principal{id: u.ID, name: u.Username, admin: u.Admin}).view())
 }
 
 type userView struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Admin     bool   `json:"admin"`
-	Owner     bool   `json:"owner"`
-	CanImport bool   `json:"can_import"`
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Owner bool   `json:"owner"`
 }
 
 func (p *principal) view() userView {
-	return userView{ID: p.id, Name: p.name, Admin: p.admin, Owner: p.owner(), CanImport: p.canImport()}
+	return userView{ID: p.id, Name: p.name, Owner: p.owner()}
 }
 
 func (s *Server) session(c *gin.Context) {

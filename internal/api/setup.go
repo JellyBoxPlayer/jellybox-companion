@@ -51,14 +51,9 @@ func (s *Server) info(c *gin.Context) {
 		v.Step, v.Reason = "login", "sign_in"
 	case !s.app.LibrariesOK() || !v.Tools["ffprobe"]:
 		v.Step, v.Reason = "library", "not_set_up"
-	case !p.canImport():
-		v.Reason = "not_allowed"
 	default:
 		v.CanImport = true
 		v.Libraries = s.app.Libraries()
-	}
-	if !p.owner() && v.Step == "library" {
-		v.Step = "waiting"
 	}
 	c.JSON(http.StatusOK, v)
 }

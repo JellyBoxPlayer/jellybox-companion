@@ -190,6 +190,12 @@ func (e Env) ownerFix(path string, o owner) string {
 	if !o.known {
 		return "Give the companion's user write access to " + path + "."
 	}
+	if o.uid == 0 && e.InContainer {
+		return fmt.Sprintf("The folder belongs to root. If it's empty, the path on the left of the music line under volumes: is probably wrong and Docker created it; fix the path and recreate the container. If it holds your music, run `sudo chown -R %d:%d <that folder>` on the host.", o.self.uid, o.self.gid)
+	}
+	if o.uid == 0 {
+		return fmt.Sprintf("%s belongs to root. Run `sudo chown -R %d:%d %s`, or pick a folder your user owns.", path, o.self.uid, o.self.gid, path)
+	}
 	if e.InContainer {
 		return fmt.Sprintf("Add `user: \"%d:%d\"` to the jellybox-companion service so it runs as the owner of your music, then recreate the container.", o.uid, o.gid)
 	}
