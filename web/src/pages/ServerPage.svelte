@@ -11,7 +11,7 @@
   const folderTask = new Task()
 
   const server = $derived(info.server)
-  const formOpen = $derived(editing || !server.configured || !server.key_works)
+  const formOpen = $derived(editing || !server.configured || !server.has_key)
   const folderOptions = $derived([
     ['', 'Scan the whole library'],
     ...(server.folders || []).map((f) => [f.id, f.path ? `${f.name} · ${f.path}` : f.name]),
@@ -54,6 +54,8 @@
         <span><strong>{server.name}</strong> · {serverLabel(server.type)} {server.version}</span>
         {#if server.key_works}
           <Badge kind="ok">Will ask the server to scan after each import</Badge>
+        {:else if server.has_key}
+          <Badge kind="warn">API key not working</Badge>
         {:else}
           <Badge>No API key</Badge>
         {/if}

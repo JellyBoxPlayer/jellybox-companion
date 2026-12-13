@@ -89,12 +89,7 @@ func (a *App) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-reconnect.C:
-			a.mu.RLock()
-			url, key, connected := a.serverURL, a.serverKey, a.server != nil
-			a.mu.RUnlock()
-			if !connected && url != "" {
-				a.connect(ctx, url, key)
-			}
+			a.Reconnect(ctx)
 		case <-recheck.C:
 			a.RecheckLibraries()
 		}
@@ -139,6 +134,19 @@ func (a *App) autodetect(ctx context.Context) {
 	}
 }
 
+func (a *App) Reconnect(ctx context.Context) {
+	a.mu.RLock()
+	url, key, connected, keyErr := a.serverURL, a.serverKey, a.server != nil, a.keyErr
+	a.mu.RUnlock()
+	if url != "" && (!connected || keyErr != nil && !lasting(keyErr)) {
+		a.connect(ctx, url, key)
+	}
+}
+
+func lasting(err error) bool {
+	return errors.Is(err, media.ErrBadKey) || errors.Is(err, media.ErrNotAdmin) || errors.Is(err, navidrome.ErrTooOld)
+}
+
 func (a *App) detect(ctx context.Context, rawURL, key string) (*media.Server, error) {
 	u, err := media.ParseURL(rawURL)
 	if err != nil {
@@ -172,7 +180,7 @@ func (a *App) setServer(url, key string, s *media.Server, err error) {
 		}
 		cancel()
 		if keyErr != nil {
-			a.Log.Warn("the media server refused the API key", "err", keyErr)
+			a.Log.Warn("the API key check failed", "err", keyErr)
 		}
 	}
 	a.mu.Lock()

@@ -19,5 +19,6 @@
   }
   .accent { background: var(--primary-soft); color: var(--primary-hover); }
   .ok { color: var(--ok); }
+  .warn { background: var(--warn-soft); color: var(--warn); }
   .error { background: var(--error-soft); color: var(--error); }
 </style>
