@@ -83,6 +83,7 @@ type Options struct {
 	Covers    CoverFetcher
 	Layout    func() layout.Layout
 	Convert   func() convert.Settings
+	Rescan    func(ctx context.Context, library, rel string) (string, error)
 	WorkDir   string
 	Log       *slog.Logger
 }
@@ -98,6 +99,7 @@ type Manager struct {
 	covers  CoverFetcher
 	layout  func() layout.Layout
 	convert func() convert.Settings
+	rescan  func(ctx context.Context, library, rel string) (string, error)
 	dir     string
 	limits  intake.Limits
 	log     *slog.Logger
@@ -115,7 +117,7 @@ type Manager struct {
 func NewManager(o Options) *Manager {
 	m := &Manager{
 		store: o.Store, uploads: o.Uploads, prober: o.Prober, broker: o.Broker, libs: o.Libraries,
-		ffmpeg: o.FFmpeg, matcher: o.Matcher, covers: o.Covers, layout: o.Layout, convert: o.Convert,
+		ffmpeg: o.FFmpeg, matcher: o.Matcher, covers: o.Covers, layout: o.Layout, convert: o.Convert, rescan: o.Rescan,
 		dir: filepath.Join(o.WorkDir, "jobs"), limits: intake.DefaultLimits, log: o.Log,
 		analysis: make(chan string, 1024), albums: make(chan albumRef, 4096),
 		cancels: map[string]context.CancelFunc{}, ctxs: map[string]context.Context{},

@@ -2,6 +2,8 @@ package jellyfin
 
 import (
 	"context"
+	"fmt"
+	"net/http"
 	"strings"
 
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/media"
@@ -46,4 +48,55 @@ func (b *Backend) Probe(ctx context.Context) (media.Info, error) {
 		name = strings.ToUpper(b.typ[:1]) + b.typ[1:]
 	}
 	return media.Info{Type: b.typ, Name: name, ID: info.ID, Version: info.Version}, nil
+}
+
+func (b *Backend) auth() http.Header {
+	h := http.Header{}
+	h.Set("Authorization", fmt.Sprintf(`MediaBrowser Client="JellyBox Companion", Version="%s", Token="%s"`, b.c.AppVersion, b.c.Key))
+	h.Set("X-Emby-Token", b.c.Key)
+	return h
+}
+
+func (b *Backend) Check(ctx context.Context) (media.Account, error) {
+	if b.c.Key == "" {
+		return media.Account{}, media.ErrBadKey
+	}
+	if err := b.c.Get(ctx, "/System/Info", b.auth(), nil); err != nil {
+		return media.Account{}, media.KeyError(err)
+	}
+	return media.Account{Name: "API key"}, nil
+}
+
+func (b *Backend) Folders(ctx context.Context) ([]media.Folder, error) {
+	var libs []struct {
+		Name           string   `json:"Name"`
+		CollectionType string   `json:"CollectionType"`
+		Locations      []string `json:"Locations"`
+	}
+	if err := b.c.Get(ctx, "/Library/VirtualFolders", b.auth(), &libs); err != nil {
+		return nil, media.KeyError(err)
+	}
+	var out []media.Folder
+	for _, l := range libs {
+		if !strings.EqualFold(l.CollectionType, "music") {
+			continue
+		}
+		for _, loc := range l.Locations {
+			out = append(out, media.Folder{ID: loc, Name: l.Name, Path: loc})
+		}
+	}
+	return out, nil
+}
+
+func (b *Backend) Rescan(ctx context.Context, f media.Folder, rel string) error {
+	if f.Path == "" {
+		return media.KeyError(b.c.Post(ctx, "/Library/Refresh", b.auth(), nil))
+	}
+	sep := "/"
+	if strings.Contains(f.Path, `\`) && !strings.Contains(f.Path, "/") {
+		sep = `\`
+	}
+	full := strings.TrimRight(f.Path, `/\`) + sep + strings.ReplaceAll(rel, "/", sep)
+	body := map[string]any{"Updates": []map[string]string{{"Path": full, "UpdateType": "Created"}}}
+	return media.KeyError(b.c.Post(ctx, "/Library/Media/Updated", b.auth(), body))
 }

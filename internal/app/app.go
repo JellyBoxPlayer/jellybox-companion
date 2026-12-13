@@ -5,7 +5,10 @@ import (
 	"errors"
 	"log/slog"
 	"os/exec"
+	"path"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -14,14 +17,17 @@ import (
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/layout"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/library"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/media"
+	"github.com/JellyBoxPlayer/jellybox-companion/internal/media/navidrome"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/store"
 )
 
 const (
-	settingServerURL = "server_url"
-	settingLibraries = "libraries"
-	settingLayout    = "layout"
-	settingConvert   = "convert"
+	settingServerURL     = "server_url"
+	settingServerKey     = "server_key"
+	settingServerFolders = "server_folders"
+	settingLibraries     = "libraries"
+	settingLayout        = "layout"
+	settingConvert       = "convert"
 )
 
 var (
@@ -39,7 +45,11 @@ type App struct {
 	mu        sync.RWMutex
 	server    *media.Server
 	serverURL string
+	serverKey string
 	serverErr error
+	keyErr    error
+	account   media.Account
+	folders   []media.Folder
 	checks    []library.Result
 	tools     Tools
 }
@@ -57,9 +67,10 @@ func (a *App) Init(ctx context.Context) {
 	a.findTools()
 	var url string
 	chosen := a.Store.Setting(ctx, settingServerURL, &url) == nil
+	a.Store.Setting(ctx, settingServerKey, &a.serverKey)
 	switch {
 	case url != "":
-		a.connect(ctx, url)
+		a.connect(ctx, url, a.serverKey)
 	case !chosen && !a.Cfg.InContainer:
 		a.autodetect(ctx)
 	}
@@ -77,10 +88,10 @@ func (a *App) Run(ctx context.Context) {
 			return
 		case <-reconnect.C:
 			a.mu.RLock()
-			url, connected := a.serverURL, a.server != nil
+			url, key, connected := a.serverURL, a.serverKey, a.server != nil
 			a.mu.RUnlock()
 			if !connected && url != "" {
-				a.connect(ctx, url)
+				a.connect(ctx, url, key)
 			}
 		case <-recheck.C:
 			a.RecheckLibraries()
@@ -116,39 +127,55 @@ func (a *App) Tools() Tools {
 func (a *App) autodetect(ctx context.Context) {
 	for _, candidate := range []string{"http://127.0.0.1:8096", "http://127.0.0.1:4533"} {
 		ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-		s, err := a.detect(ctx, candidate)
+		s, err := a.detect(ctx, candidate, "")
 		cancel()
 		if err == nil {
 			a.Log.Info("found a media server on this machine", "url", candidate, "type", s.Type())
-			a.setServer(candidate, s, nil)
+			a.setServer(candidate, "", s, nil)
 			return
 		}
 	}
 }
 
-func (a *App) detect(ctx context.Context, rawURL string) (*media.Server, error) {
+func (a *App) detect(ctx context.Context, rawURL, key string) (*media.Server, error) {
 	u, err := media.ParseURL(rawURL)
 	if err != nil {
 		return nil, err
 	}
-	return media.Detect(ctx, a.Backends, media.NewClient(u, a.Version))
+	c := media.NewClient(u, a.Version)
+	c.Key = key
+	return media.Detect(ctx, a.Backends, c)
 }
 
-func (a *App) connect(ctx context.Context, rawURL string) {
+func (a *App) connect(ctx context.Context, rawURL, key string) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	s, err := a.detect(ctx, rawURL)
+	s, err := a.detect(ctx, rawURL, key)
 	if err != nil {
 		a.Log.Warn("media server not reachable", "url", rawURL, "err", err)
 	} else {
 		a.Log.Info("connected to media server", "url", rawURL, "type", s.Type(), "name", s.Info.Name)
 	}
-	a.setServer(rawURL, s, err)
+	a.setServer(rawURL, key, s, err)
 }
 
-func (a *App) setServer(url string, s *media.Server, err error) {
+func (a *App) setServer(url, key string, s *media.Server, err error) {
+	var account media.Account
+	var folders []media.Folder
+	var keyErr error
+	if s != nil && key != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		if account, keyErr = s.Check(ctx); keyErr == nil {
+			folders, keyErr = s.Folders(ctx)
+		}
+		cancel()
+		if keyErr != nil {
+			a.Log.Warn("the media server refused the API key", "err", keyErr)
+		}
+	}
 	a.mu.Lock()
-	a.serverURL, a.server, a.serverErr = url, s, err
+	a.serverURL, a.serverKey, a.server, a.serverErr = url, key, s, err
+	a.account, a.folders, a.keyErr = account, folders, keyErr
 	a.mu.Unlock()
 }
 
@@ -159,22 +186,46 @@ func (a *App) Server() *media.Server {
 }
 
 type ServerStatus struct {
-	Configured bool   `json:"configured"`
-	Reachable  bool   `json:"reachable"`
-	URL        string `json:"url,omitempty"`
-	Type       string `json:"type,omitempty"`
-	Name       string `json:"name,omitempty"`
-	Version    string `json:"version,omitempty"`
-	Error      string `json:"error,omitempty"`
+	Configured bool            `json:"configured"`
+	Reachable  bool            `json:"reachable"`
+	URL        string          `json:"url,omitempty"`
+	Type       string          `json:"type,omitempty"`
+	Name       string          `json:"name,omitempty"`
+	Version    string          `json:"version,omitempty"`
+	Error      string          `json:"error,omitempty"`
+	HasKey     bool            `json:"has_key"`
+	KeyWorks   bool            `json:"key_works"`
+	KeyError   string          `json:"key_error,omitempty"`
+	Account    string          `json:"account,omitempty"`
+	TooOld     bool            `json:"too_old,omitempty"`
+	Folders    []media.Folder  `json:"folders,omitempty"`
+	Mapping    []FolderMapping `json:"mapping,omitempty"`
+}
+
+type FolderMapping struct {
+	Library string `json:"library"`
+	Folder  string `json:"folder"`
 }
 
 func (a *App) ServerStatus() ServerStatus {
+	libs := a.Libraries()
 	a.mu.RLock()
 	defer a.mu.RUnlock()
-	st := ServerStatus{Configured: a.serverURL != "", URL: a.serverURL}
+	st := ServerStatus{Configured: a.serverURL != "", URL: a.serverURL, HasKey: a.serverKey != ""}
 	if a.server != nil {
 		st.Reachable = true
 		st.Type, st.Name, st.Version = a.server.Type(), a.server.Info.Name, a.server.Info.Version
+		st.TooOld = st.Type == navidrome.Type && st.Name == "Navidrome" && navidrome.TooOld(st.Version)
+		st.KeyWorks = st.HasKey && a.keyErr == nil
+		if a.keyErr != nil {
+			st.KeyError = sentence(a.keyErr)
+		}
+		if st.KeyWorks {
+			st.Account, st.Folders = a.account.Name, a.folders
+			for _, lib := range libs {
+				st.Mapping = append(st.Mapping, FolderMapping{Library: lib, Folder: a.folderFor(lib).ID})
+			}
+		}
 	}
 	if a.serverErr != nil {
 		st.Error = "The companion can't reach the server at this address."
@@ -182,21 +233,36 @@ func (a *App) ServerStatus() ServerStatus {
 	return st
 }
 
-func (a *App) SetServer(ctx context.Context, rawURL string) (*media.Server, error) {
+func sentence(err error) string {
+	msg := err.Error()
+	if msg == "" {
+		return ""
+	}
+	return strings.ToUpper(msg[:1]) + msg[1:] + "."
+}
+
+func (a *App) SetServer(ctx context.Context, rawURL, key string) (*media.Server, error) {
 	u, err := media.ParseURL(rawURL)
 	if err != nil {
 		return nil, err
 	}
+	key = strings.TrimSpace(key)
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	s, err := a.detect(ctx, u.String())
+	s, err := a.detect(ctx, u.String(), key)
 	if err != nil {
+		return nil, err
+	}
+	if _, err := s.Check(ctx); err != nil {
 		return nil, err
 	}
 	if err := a.Store.SetSetting(ctx, settingServerURL, u.String()); err != nil {
 		return nil, err
 	}
-	a.setServer(u.String(), s, nil)
+	if err := a.Store.SetSetting(ctx, settingServerKey, key); err != nil {
+		return nil, err
+	}
+	a.setServer(u.String(), key, s, nil)
 	return s, nil
 }
 
@@ -204,8 +270,70 @@ func (a *App) DisconnectServer(ctx context.Context) error {
 	if err := a.Store.SetSetting(ctx, settingServerURL, ""); err != nil {
 		return err
 	}
-	a.setServer("", nil, nil)
+	if err := a.Store.SetSetting(ctx, settingServerKey, ""); err != nil {
+		return err
+	}
+	a.setServer("", "", nil, nil)
 	return nil
+}
+
+func (a *App) savedFolders() map[string]string {
+	m := map[string]string{}
+	a.Store.Setting(context.Background(), settingServerFolders, &m)
+	return m
+}
+
+func (a *App) folderFor(lib string) media.Folder {
+	if id, ok := a.savedFolders()[lib]; ok {
+		if id == "" {
+			return media.Folder{}
+		}
+		for _, f := range a.folders {
+			if f.ID == id {
+				return f
+			}
+		}
+	}
+	if len(a.folders) == 1 {
+		return a.folders[0]
+	}
+	base := strings.ToLower(filepath.Base(lib))
+	for _, f := range a.folders {
+		if strings.ToLower(path.Base(strings.ReplaceAll(f.Path, `\`, "/"))) == base || strings.ToLower(f.Name) == base {
+			return f
+		}
+	}
+	return media.Folder{}
+}
+
+var ErrUnknownFolder = errors.New("pick one of the server's music folders")
+
+func (a *App) SetServerFolder(ctx context.Context, lib, folder string) error {
+	a.mu.RLock()
+	known := folder == "" || slices.ContainsFunc(a.folders, func(f media.Folder) bool { return f.ID == folder })
+	a.mu.RUnlock()
+	if !known || !slices.Contains(a.Libraries(), lib) {
+		return ErrUnknownFolder
+	}
+	m := a.savedFolders()
+	m[lib] = folder
+	return a.Store.SetSetting(ctx, settingServerFolders, m)
+}
+
+func (a *App) Rescan(ctx context.Context, lib, rel string) (string, error) {
+	a.mu.RLock()
+	s, works := a.server, a.server != nil && a.serverKey != "" && a.keyErr == nil
+	var folder media.Folder
+	if works {
+		folder = a.folderFor(lib)
+	}
+	a.mu.RUnlock()
+	if !works {
+		return "", nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	return s.Info.Name, s.Rescan(ctx, folder, rel)
 }
 
 func (a *App) Libraries() []string {

@@ -11,6 +11,8 @@ import (
 var (
 	ErrUnreachable = errors.New("the server did not answer")
 	ErrNotThisType = errors.New("not this kind of server")
+	ErrBadKey      = errors.New("the server did not accept this API key")
+	ErrNotAdmin    = errors.New("this API key belongs to a user who isn't an admin, and only admins can start scans")
 )
 
 type Info struct {
@@ -20,9 +22,22 @@ type Info struct {
 	Version string `json:"version"`
 }
 
+type Account struct {
+	Name string `json:"name"`
+}
+
+type Folder struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Path string `json:"path,omitempty"`
+}
+
 type Backend interface {
 	Type() string
 	Probe(ctx context.Context) (Info, error)
+	Check(ctx context.Context) (Account, error)
+	Folders(ctx context.Context) ([]Folder, error)
+	Rescan(ctx context.Context, f Folder, rel string) error
 }
 
 type Factory func(c *Client) Backend

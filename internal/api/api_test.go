@@ -42,8 +42,15 @@ func fakeJellyfin() *httptest.Server {
 	mux.HandleFunc("GET /System/Info/Public", func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]string{"Id": "srv", "ServerName": "Home", "ProductName": "Jellyfin Server"})
 	})
-	mux.HandleFunc("GET /Users/Me", func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode(map[string]any{"Id": "admin", "Name": "admin", "Policy": map[string]any{"IsAdministrator": true}})
+	mux.HandleFunc("GET /System/Info", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Emby-Token") != "key1" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Write([]byte("{}"))
+	})
+	mux.HandleFunc("GET /Library/VirtualFolders", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`[{"Name":"Music","CollectionType":"music","Locations":["/data/music"]}]`))
 	})
 	return httptest.NewServer(mux)
 }
@@ -203,11 +210,18 @@ func TestFullFlow(t *testing.T) {
 		t.Fatal("upload without a media server failed")
 	}
 
-	c.json(http.MethodPost, "/api/v1/setup/server", map[string]string{"url": "http://127.0.0.1:1"}, http.StatusBadGateway, nil)
-	c.json(http.MethodPost, "/api/v1/setup/server", map[string]string{"url": jf.URL}, http.StatusOK, nil)
+	c.json(http.MethodPost, "/api/v1/setup/server", map[string]string{"url": jf.URL}, http.StatusBadRequest, nil)
+	c.json(http.MethodPost, "/api/v1/setup/server", map[string]string{"url": "http://127.0.0.1:1", "key": "key1"}, http.StatusBadGateway, nil)
+	c.json(http.MethodPost, "/api/v1/setup/server", map[string]string{"url": jf.URL, "key": "wrong"}, http.StatusBadRequest, nil)
+	c.json(http.MethodPost, "/api/v1/setup/server", map[string]string{"url": jf.URL, "key": "key1"}, http.StatusOK, nil)
 	c.json(http.MethodGet, "/api/v1/info", nil, http.StatusOK, &info)
-	if !info.CanImport || info.Server.Name != "Home" {
+	if !info.CanImport || info.Server.Name != "Home" || !info.Server.KeyWorks || len(info.Server.Mapping) != 1 || info.Server.Mapping[0].Folder != "/data/music" {
 		t.Fatalf("info after server = %+v", info)
+	}
+	var anon infoView
+	newClient("").json(http.MethodGet, "/api/v1/info", nil, http.StatusOK, &anon)
+	if anon.Server.URL != "" || anon.Server.Folders != nil {
+		t.Fatalf("server details shown to a stranger: %+v", anon.Server)
 	}
 
 	id1 := c.tusUpload("Test Album/01 - One.flac", []byte("one"))

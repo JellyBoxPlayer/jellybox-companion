@@ -14,6 +14,7 @@ import (
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/app"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/library"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/media"
+	"github.com/JellyBoxPlayer/jellybox-companion/internal/media/navidrome"
 )
 
 type infoView struct {
@@ -34,7 +35,7 @@ func (s *Server) info(c *gin.Context) {
 	tools := s.app.Tools()
 	v.Tools = map[string]bool{"ffmpeg": tools.FFmpeg != "", "ffprobe": tools.FFprobe != ""}
 	if p == nil {
-		v.Server.URL = ""
+		v.Server = app.ServerStatus{Configured: v.Server.Configured, Reachable: v.Server.Reachable, Type: v.Server.Type}
 	} else {
 		u := p.view()
 		v.User = &u
@@ -60,16 +61,26 @@ func (s *Server) info(c *gin.Context) {
 
 type serverRequest struct {
 	URL string `json:"url" binding:"required,max=2048"`
+	Key string `json:"key" binding:"required,max=512"`
 }
 
 func (s *Server) setServer(c *gin.Context) {
 	var req serverRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		fail(c, http.StatusBadRequest, "bad_request", "Enter the server address.")
+		fail(c, http.StatusBadRequest, "bad_request", "Enter the server address and an API key.")
 		return
 	}
-	srv, err := s.app.SetServer(c.Request.Context(), req.URL)
+	srv, err := s.app.SetServer(c.Request.Context(), req.URL, req.Key)
 	switch {
+	case errors.Is(err, media.ErrBadKey):
+		fail(c, http.StatusBadRequest, "bad_key", "The server didn't accept this API key. Check that it's copied in full and hasn't been revoked.")
+		return
+	case errors.Is(err, media.ErrNotAdmin):
+		fail(c, http.StatusBadRequest, "not_admin", "This API key belongs to a user who isn't an admin. Only admins can start scans, so create the key on an admin account.")
+		return
+	case errors.Is(err, navidrome.ErrTooOld):
+		fail(c, http.StatusBadRequest, "too_old", "This Navidrome is too old for API keys. Update to 0.65 or newer.")
+		return
 	case errors.Is(err, media.ErrUnreachable):
 		fail(c, http.StatusBadGateway, "server_unreachable", "No Jellyfin, Emby or Navidrome server answered at this address. Check the address and port.")
 		return
@@ -86,6 +97,24 @@ func (s *Server) disconnectServer(c *gin.Context) {
 		return
 	}
 	c.Status(http.StatusNoContent)
+}
+
+type serverFolderRequest struct {
+	Library string `json:"library" binding:"required,max=4096"`
+	Folder  string `json:"folder" binding:"max=4096"`
+}
+
+func (s *Server) setServerFolder(c *gin.Context) {
+	var req serverFolderRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		fail(c, http.StatusBadRequest, "bad_request", "Pick a music folder and a server folder.")
+		return
+	}
+	if err := s.app.SetServerFolder(c.Request.Context(), req.Library, req.Folder); err != nil {
+		fail(c, http.StatusBadRequest, "bad_folder", sentence(err))
+		return
+	}
+	c.JSON(http.StatusOK, s.app.ServerStatus())
 }
 
 func (s *Server) install() string {

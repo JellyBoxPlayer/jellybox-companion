@@ -31,6 +31,8 @@ type Album struct {
 	Library   string   `json:"library,omitempty"`
 	Converted bool     `json:"converted,omitempty"`
 	Placed    string   `json:"placed,omitempty"`
+	Rescan    string   `json:"rescan,omitempty"`
+	RescanErr bool     `json:"rescan_error,omitempty"`
 	Notes     []string `json:"notes,omitempty"`
 
 	Matching   bool          `json:"matching,omitempty"`

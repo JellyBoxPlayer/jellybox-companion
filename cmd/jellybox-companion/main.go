@@ -104,7 +104,7 @@ func run() error {
 	mbc := musicbrainz.New(version, st)
 	jm := jobs.NewManager(jobs.Options{
 		Store: st, Uploads: up, Prober: audio.FFprobe{Path: a.Tools().FFprobe}, Broker: broker,
-		Libraries: a, FFmpeg: a.Tools().FFmpeg, WorkDir: cfg.WorkDir, Log: log, Layout: a.Layout, Convert: a.Convert,
+		Libraries: a, FFmpeg: a.Tools().FFmpeg, WorkDir: cfg.WorkDir, Log: log, Layout: a.Layout, Convert: a.Convert, Rescan: a.Rescan,
 		Matcher: &match.Matcher{Source: mbc}, Covers: mbc,
 	})
 	if err := jm.Start(ctx, cfg.Workers); err != nil {

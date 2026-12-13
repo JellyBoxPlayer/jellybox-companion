@@ -72,6 +72,7 @@
                   <dt>Status</dt><dd>Skipped</dd>
                 {:else}
                   <dt>Folder</dt><dd><code>{open.album.placed}</code>{#if open.album.replaced}<span class="muted">{' · '}replaced the old copy</span>{/if}</dd>
+                  {#if open.album.rescan}<dt>Media server</dt><dd>{open.album.rescan}</dd>{/if}
                 {/if}
                 <dt>Added</dt><dd>{date(open.job.updated_at)}</dd>
                 <dt>Tracks</dt><dd>{open.shown.tracks.length} · {formatDuration(totalDuration(open.shown))}</dd>

@@ -468,3 +468,29 @@ func TestSingleGoesUnderSingles(t *testing.T) {
 		t.Fatalf("changing an added album err = %v", err)
 	}
 }
+
+func TestAddedAlbumIsRescanned(t *testing.T) {
+	needFFmpeg(t)
+	lib := t.TempDir()
+	var asked []string
+	m, up, broker := setupWith(t, audio.FFprobe{}, func(o *Options) {
+		o.Rescan = func(_ context.Context, library, rel string) (string, error) {
+			asked = append(asked, library+"|"+rel)
+			return "Home", nil
+		}
+	}, lib)
+	ch, stop := broker.Subscribe()
+	defer stop()
+
+	j := reviewJob(t, m, up, ch, "a", simpleCue)
+	if _, err := m.Add(context.Background(), j.ID, 0, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	done := waitState(t, ch, j.ID, StateDone)
+	if len(asked) != 1 || asked[0] != lib+"|Band/Record (2004)" {
+		t.Fatalf("rescans = %q", asked)
+	}
+	if a := done.Albums[0]; a.Rescan != "Asked Home to scan the new folder." || a.RescanErr {
+		t.Fatalf("album = %+v", a)
+	}
+}

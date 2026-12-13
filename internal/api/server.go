@@ -71,6 +71,7 @@ func (s *Server) Handler() (http.Handler, error) {
 	setup := v1.Group("/setup", s.requireOwner)
 	setup.POST("/server", s.setServer)
 	setup.DELETE("/server", s.disconnectServer)
+	setup.PUT("/server/folder", s.setServerFolder)
 	setup.GET("", s.setupStatus)
 	setup.POST("/check", s.checkFolder)
 	setup.PUT("/libraries", s.setLibraries)

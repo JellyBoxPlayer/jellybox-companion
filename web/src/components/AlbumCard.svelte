@@ -73,6 +73,10 @@
     {#if album.state === 'done'}
       <dt>Added as</dt>
       <dd><code>{album.placed}</code>{#if album.replaced}<span class="muted">{' · '}replaced the old copy</span>{/if}</dd>
+      {#if album.rescan}
+        <dt>Media server</dt>
+        <dd class:muted={!album.rescan_error} class:warn={album.rescan_error}>{album.rescan}</dd>
+      {/if}
     {:else if album.folder && !album.state}
       <dt>Goes to</dt>
       <dd><code>{album.folder}</code>{#if album.merged_into}<span class="muted">{' · '}into your existing <code>{album.merged_into}/</code> folder</span>{/if}</dd>
@@ -138,6 +142,7 @@
 </div>
 
 <style>
+  .warn { color: var(--warn); }
   .album { display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--line); }
   .album:last-of-type { border-bottom: 0; }
   .head { display: flex; gap: 1rem; align-items: flex-start; }

@@ -17,6 +17,7 @@ type Client struct {
 	Base       *url.URL
 	HTTP       *http.Client
 	AppVersion string
+	Key        string
 }
 
 func NewClient(base *url.URL, appVersion string) *Client {
@@ -85,4 +86,16 @@ func (c *Client) Do(ctx context.Context, method, path string, headers http.Heade
 
 func (c *Client) Get(ctx context.Context, path string, headers http.Header, out any) error {
 	return c.Do(ctx, http.MethodGet, path, headers, nil, out)
+}
+
+func (c *Client) Post(ctx context.Context, path string, headers http.Header, body any) error {
+	return c.Do(ctx, http.MethodPost, path, headers, body, nil)
+}
+
+func KeyError(err error) error {
+	switch Status(err) {
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return ErrBadKey
+	}
+	return err
 }
