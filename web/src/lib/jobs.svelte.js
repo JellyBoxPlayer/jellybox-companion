@@ -61,12 +61,14 @@ function describe(files) {
   return tops.size === 1 ? [...tops][0] : `${files.length} files`
 }
 
+let lastBatch = 0
+
 export async function startUpload(files) {
   files = withoutJunk(files)
   if (!files.length) return
   store.error = ''
   store.batches.unshift({
-    id: crypto.randomUUID(),
+    id: ++lastBatch,
     label: describe(files),
     total: files.reduce((n, f) => n + f.file.size, 0),
     sent: files.map(() => 0),
