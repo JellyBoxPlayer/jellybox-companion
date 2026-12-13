@@ -94,6 +94,7 @@ func run() error {
 	a := app.New(cfg, st, log, version, backends.All)
 	a.Init(ctx)
 	go a.Run(ctx)
+	go a.Updates.Run(ctx)
 
 	up, err := uploads.New(filepath.Join(cfg.WorkDir, "uploads"), maxUpload)
 	if err != nil {

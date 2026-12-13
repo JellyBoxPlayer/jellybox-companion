@@ -13,6 +13,7 @@
   import LayoutPage from './pages/LayoutPage.svelte'
   import ServerPage from './pages/ServerPage.svelte'
   import ConvertPage from './pages/ConvertPage.svelte'
+  import UpdateBanner from './components/UpdateBanner.svelte'
 
   let info = $state(null)
   let loadError = $state('')
@@ -63,6 +64,7 @@
     <span>JellyBox <span class="muted">Companion</span></span>
   </div>
   <main class="content">
+    {#if info.update}<UpdateBanner update={info.update} current={info.version} install={info.install} />{/if}
     {#if page === '/history'}
       <HistoryPage />
     {:else if page === '/settings/folder'}

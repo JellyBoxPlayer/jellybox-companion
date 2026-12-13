@@ -53,6 +53,12 @@ Without Docker, run `jellybox-companion reset-password` the same way (add
 `--data-dir` if you started the companion with one). Everyone signed in with that
 account is signed out.
 
+## Updates
+
+The companion checks GitHub for a new release twice a day and shows a banner to
+the owner when there is one. With Docker, update with
+`docker compose pull && docker compose up -d`.
+
 ## Settings
 
 Every setting is a flag or the matching environment variable.

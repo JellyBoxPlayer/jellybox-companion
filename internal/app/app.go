@@ -19,6 +19,7 @@ import (
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/media"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/media/navidrome"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/store"
+	"github.com/JellyBoxPlayer/jellybox-companion/internal/update"
 )
 
 const (
@@ -41,6 +42,7 @@ type App struct {
 	Log      *slog.Logger
 	Version  string
 	Backends []media.Factory
+	Updates  *update.Checker
 
 	mu        sync.RWMutex
 	server    *media.Server
@@ -60,7 +62,7 @@ type Tools struct {
 }
 
 func New(cfg config.Config, st *store.Store, log *slog.Logger, version string, backends []media.Factory) *App {
-	return &App{Cfg: cfg, Store: st, Log: log, Version: version, Backends: backends}
+	return &App{Cfg: cfg, Store: st, Log: log, Version: version, Backends: backends, Updates: update.New(version, log)}
 }
 
 func (a *App) Init(ctx context.Context) {

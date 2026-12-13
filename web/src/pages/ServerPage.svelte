@@ -53,7 +53,7 @@
         <StatusDot kind={server.key_works ? 'ok' : 'off'} />
         <span><strong>{server.name}</strong> · {serverLabel(server.type)} {server.version}</span>
         {#if server.key_works}
-          <Badge kind="ok">Scans new albums</Badge>
+          <Badge kind="ok">Will ask the server to scan after each import</Badge>
         {:else}
           <Badge>No API key</Badge>
         {/if}

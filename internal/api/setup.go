@@ -15,6 +15,7 @@ import (
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/library"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/media"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/media/navidrome"
+	"github.com/JellyBoxPlayer/jellybox-companion/internal/update"
 )
 
 type infoView struct {
@@ -27,6 +28,7 @@ type infoView struct {
 	Tools     map[string]bool  `json:"tools"`
 	Install   string           `json:"install"`
 	Libraries []string         `json:"libraries,omitempty"`
+	Update    *update.Release  `json:"update,omitempty"`
 }
 
 func (s *Server) info(c *gin.Context) {
@@ -39,6 +41,9 @@ func (s *Server) info(c *gin.Context) {
 	} else {
 		u := p.view()
 		v.User = &u
+		if p.owner() {
+			v.Update = s.app.Updates.Available()
+		}
 	}
 	needsSignup, err := s.accounts.NeedsSignup(c.Request.Context())
 	if err != nil {
