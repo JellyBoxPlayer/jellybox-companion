@@ -61,7 +61,10 @@
       {/if}
     </div>
     <div class="user">
-      <span class="name">{info.user?.name}</span>
+      <div class="who">
+        <span class="name">{info.user?.name}</span>
+        <span class="version">{info.version === 'dev' ? 'dev build' : `v${info.version.replace(/^v/, '')}`}</span>
+      </div>
       <IconButton icon={theme.id === 'leica' ? 'moon' : 'sun'} label={theme.id === 'leica' ? 'Dark theme' : 'Light theme'} size={16} tipSide="top" onclick={toggleTheme} />
       <IconButton icon="logout" label="Sign out" size={16} tipSide="top" onclick={onSignOut} />
     </div>
@@ -105,7 +108,9 @@
   .server { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); min-width: 0; }
   .server span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .user { display: flex; align-items: center; gap: 0.5rem; }
-  .name { flex: 1; color: var(--soft); overflow: hidden; text-overflow: ellipsis; }
+  .who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .name { color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .version { color: var(--muted); font-size: 11px; }
   @media (max-width: 860px) {
     .sidebar { transform: translateX(-100%); transition: transform 0.2s ease; box-shadow: 0 0 40px rgba(0, 0, 0, 0.5); }
     .sidebar.open { transform: none; }
