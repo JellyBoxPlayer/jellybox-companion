@@ -440,3 +440,31 @@ func TestLayoutAndExistingArtistFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestSingleGoesUnderSingles(t *testing.T) {
+	needFFmpeg(t)
+	lib := t.TempDir()
+	m, up, broker := setup(t, audio.FFprobe{}, lib)
+	ch, stop := broker.Subscribe()
+	defer stop()
+	ctx := context.Background()
+
+	j := reviewJob(t, m, up, ch, "a", simpleCue)
+	if _, err := m.SetSingle(ctx, j.ID, 0, true); err != nil {
+		t.Fatal(err)
+	}
+	waitAlbum(t, m, j.ID, func(a Album) bool { return a.Folder == "Band/Singles/Record (2004)" })
+	if _, err := m.Add(ctx, j.ID, 0, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	done := waitState(t, ch, j.ID, StateDone)
+	if done.Albums[0].Placed != "Band/Singles/Record (2004)" {
+		t.Fatalf("album = %+v", done.Albums[0])
+	}
+	if _, err := os.Stat(filepath.Join(lib, "Band", "Singles", "Record (2004)", "01 - First.flac")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.SetSingle(ctx, j.ID, 0, false); !errors.Is(err, ErrAdded) {
+		t.Fatalf("changing an added album err = %v", err)
+	}
+}

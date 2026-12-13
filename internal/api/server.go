@@ -93,6 +93,7 @@ func (s *Server) Handler() (http.Handler, error) {
 	imp.DELETE("/jobs/:id/albums/:index/edits", s.resetEdits)
 	imp.POST("/jobs/:id/albums/:index/encoding", s.setEncoding)
 	imp.POST("/jobs/:id/albums/:index/skip", s.skipAlbum)
+	imp.PUT("/jobs/:id/albums/:index/single", s.setSingle)
 	imp.GET("/jobs/:id/albums/:index/cover", s.albumCover)
 	imp.GET("/events", s.events)
 

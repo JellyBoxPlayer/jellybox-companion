@@ -156,3 +156,18 @@ func TestSafeName(t *testing.T) {
 		}
 	}
 }
+
+func TestEachSingleGetsAFolderUnderSingles(t *testing.T) {
+	single := intake.Preview{Artist: "Nirvana", Title: "Sliver", Year: "1990", ReleaseType: "single"}
+	cases := map[string]string{
+		"standard":   "Nirvana/Singles/Sliver (1990)",
+		"year_first": "Nirvana/Singles/1990 - Sliver",
+		"by_type":    "Nirvana/Singles/1990 - Sliver",
+		"flat":       "Singles/Nirvana - Sliver (1990)",
+	}
+	for id, want := range cases {
+		if got := AlbumPath(withPreset(id), single, hires); got != want {
+			t.Errorf("%s = %q, want %q", id, got, want)
+		}
+	}
+}

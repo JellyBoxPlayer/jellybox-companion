@@ -276,6 +276,24 @@ func (s *Server) skipAlbum(c *gin.Context) {
 	}
 }
 
+type singleRequest struct {
+	Single *bool `json:"single" binding:"required"`
+}
+
+func (s *Server) setSingle(c *gin.Context) {
+	j, index, ok := s.album(c)
+	if !ok {
+		return
+	}
+	var req singleRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		fail(c, http.StatusBadRequest, "bad_request", "Send whether the album is a single.")
+		return
+	}
+	updated, err := s.jobs.SetSingle(c.Request.Context(), j.ID, index, *req.Single)
+	albumReply(c, http.StatusOK, updated, err, invalidChange)
+}
+
 func (s *Server) albumCover(c *gin.Context) {
 	j := s.visibleJob(c)
 	if j == nil {

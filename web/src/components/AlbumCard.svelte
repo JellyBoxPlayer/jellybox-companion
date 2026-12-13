@@ -7,10 +7,8 @@
   import Cover from './Cover.svelte'
   import EditAlbum from './EditAlbum.svelte'
   import ReleasePicker from './ReleasePicker.svelte'
-  import TrackTable from './TrackTable.svelte'
 
   let { album, jobId, index, libraries = [] } = $props()
-  let showTracks = $state(false)
   let editing = $state(false)
   let picking = $state(false)
   let target = $state('')
@@ -21,6 +19,7 @@
   const m = $derived(album.match)
   const editable = $derived(canAdd(album))
   const duplicate = $derived(editable && album.existing && !album.matching)
+  const single = $derived(shownOf(album).release_type === 'single')
   const working = $derived(['queued', 'processing', 'placing'].includes(album.state))
   const releaseLine = $derived(m?.release ? [m.release.date, m.release.country, m.release.label, m.release.format].filter(Boolean).join(' · ') : '')
   const addBlocked = $derived(
@@ -37,6 +36,7 @@
 
   const add = (mode) => task.run(() => api('POST', `${path}/add`, { library: target || libraries[0], ...(mode ? { duplicate: mode } : {}) }))
   const skip = () => task.run(() => api('POST', `${path}/skip`))
+  const setSingle = (value) => match.run(() => api('PUT', `${path}/single`, { single: value }))
 </script>
 
 <div class="album">
@@ -121,8 +121,10 @@
           {#if m.status === 'error'}<Button variant="ghost" size="sm" disabled={match.busy} onclick={() => setMatch({ again: true })}>Look up again</Button>{/if}
         {/if}
       {/if}
-      <Button variant="ghost" size="sm" onclick={() => (showTracks = !showTracks)}>{showTracks ? 'Hide' : 'Show'} tracks</Button>
       <span class="spacer"></span>
+      {#if editable && !album.matching}
+        <Checkbox label="Single" checked={single} disabled={match.busy} onchange={(e) => setSingle(e.currentTarget.checked)} />
+      {/if}
       {#if editable && !album.matching && m?.preview}
         <Checkbox label="Use MusicBrainz info" checked={album.use_match} disabled={match.busy} onchange={(e) => setMatch({ use: e.currentTarget.checked })} />
       {/if}
@@ -132,7 +134,6 @@
     </div>
     {#if picking}<ReleasePicker busy={match.busy} onPick={(release) => setMatch({ release })} />{/if}
     {#if match.error}<Notice kind="error">{match.error}</Notice>{/if}
-    {#if showTracks}<TrackTable album={shownOf(album)} />{/if}
   {/if}
 </div>
 

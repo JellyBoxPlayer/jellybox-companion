@@ -21,10 +21,10 @@ type Result struct {
 	Renamed bool   `json:"renamed,omitempty"`
 }
 
-func Album(ctx context.Context, src, library, target, stagingID, replace string) (Result, error) {
+func stage(ctx context.Context, src, library, stagingID string) (work, copied string, err error) {
 	staging := filepath.Join(library, StagingDir)
 	if err := os.MkdirAll(staging, 0o755); err != nil {
-		return Result{}, err
+		return "", "", err
 	}
 	for _, name := range ignoreFiles {
 		p := filepath.Join(staging, name)
@@ -32,21 +32,38 @@ func Album(ctx context.Context, src, library, target, stagingID, replace string)
 			os.WriteFile(p, nil, 0o644)
 		}
 	}
-	work := filepath.Join(staging, stagingID)
+	work = filepath.Join(staging, stagingID)
 	if err := os.RemoveAll(work); err != nil {
+		return "", "", err
+	}
+	copied = filepath.Join(work, "album")
+	if err := copyTree(ctx, src, copied); err != nil {
+		os.RemoveAll(work)
+		return "", "", err
+	}
+	return work, copied, nil
+}
+
+func makeParent(library, dir string) error {
+	_, statErr := os.Stat(dir)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	if errors.Is(statErr, fs.ErrNotExist) {
+		matchOwner(library, dir, false)
+	}
+	return nil
+}
+
+func Album(ctx context.Context, src, library, target, stagingID, replace string) (Result, error) {
+	work, copied, err := stage(ctx, src, library, stagingID)
+	if err != nil {
 		return Result{}, err
 	}
 	defer os.RemoveAll(work)
-	copied := filepath.Join(work, "album")
-	if err := copyTree(ctx, src, copied); err != nil {
-		return Result{}, err
-	}
 
 	final := filepath.Join(library, filepath.FromSlash(target))
-	parent := filepath.Dir(final)
-	_, statErr := os.Stat(parent)
-	newParent := errors.Is(statErr, fs.ErrNotExist)
-	if err := os.MkdirAll(parent, 0o755); err != nil {
+	if err := makeParent(library, filepath.Dir(final)); err != nil {
 		return Result{}, err
 	}
 	trash := ""
@@ -62,9 +79,6 @@ func Album(ctx context.Context, src, library, target, stagingID, replace string)
 			os.Rename(trash, replace)
 		}
 		return Result{}, err
-	}
-	if newParent {
-		matchOwner(library, parent, false)
 	}
 	return res, nil
 }

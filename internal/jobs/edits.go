@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/intake"
+	"github.com/JellyBoxPlayer/jellybox-companion/internal/layout"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/match"
 )
 
@@ -79,6 +80,14 @@ func (a Album) Effective() intake.Album {
 			}
 		}
 	}
+	if a.Single != nil {
+		switch {
+		case *a.Single:
+			p.ReleaseType = "single"
+		case layout.IsSingle(p):
+			p.ReleaseType = ""
+		}
+	}
 	out.Preview = p
 	return out
 }
@@ -125,6 +134,13 @@ func (m *Manager) Edit(ctx context.Context, id string, index int, f AlbumFields)
 func (m *Manager) ResetEdits(ctx context.Context, id string, index int) (*Job, error) {
 	return m.editAndRecheck(ctx, id, index, func(a *Album) error {
 		a.Edits = nil
+		return nil
+	})
+}
+
+func (m *Manager) SetSingle(ctx context.Context, id string, index int, single bool) (*Job, error) {
+	return m.editAndRecheck(ctx, id, index, func(a *Album) error {
+		a.Single = &single
 		return nil
 	})
 }

@@ -41,6 +41,7 @@ type Album struct {
 	CoverRev   int           `json:"cover_rev,omitempty"`
 
 	Edits           *Edits `json:"edits,omitempty"`
+	Single          *bool  `json:"single,omitempty"`
 	Existing        string `json:"existing,omitempty"`
 	ExistingLibrary string `json:"existing_library,omitempty"`
 	OnDuplicate     string `json:"on_duplicate,omitempty"`

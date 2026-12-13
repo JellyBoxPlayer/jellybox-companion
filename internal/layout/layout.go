@@ -21,7 +21,13 @@ const (
 	DiscPrefix = "prefix"
 
 	variousArtistsID = "89ad4ac3-39f7-470e-963a-56509c546377"
+
+	SinglesFolder = "Singles"
 )
+
+func IsSingle(p intake.Preview) bool {
+	return strings.EqualFold(p.ReleaseType, "single")
+}
 
 type Layout struct {
 	Preset  string `json:"preset"`
@@ -275,6 +281,9 @@ func AlbumPath(l Layout, p intake.Preview, q Quality) string {
 	}
 	if len(parts) == 0 {
 		return "Unknown Album"
+	}
+	if IsSingle(p) && !slices.Contains(parts[:len(parts)-1], SinglesFolder) {
+		parts = slices.Insert(parts, len(parts)-1, SinglesFolder)
 	}
 	return path.Join(parts...)
 }
