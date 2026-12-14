@@ -13,6 +13,7 @@
   import LayoutPage from './pages/LayoutPage.svelte'
   import ServerPage from './pages/ServerPage.svelte'
   import ConvertPage from './pages/ConvertPage.svelte'
+  import DevicesPage from './pages/DevicesPage.svelte'
   import UpdateBanner from './components/UpdateBanner.svelte'
 
   let info = $state(null)
@@ -75,6 +76,8 @@
       <ConvertPage />
     {:else if page === '/settings/server'}
       <ServerPage {info} onChange={refresh} />
+    {:else if page === '/settings/devices'}
+      <DevicesPage />
     {:else}
       <ImportPage {info} />
     {/if}

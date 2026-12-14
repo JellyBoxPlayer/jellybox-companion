@@ -19,6 +19,7 @@
     { path: '/settings/layout', label: 'Folder layout', icon: 'layout' },
     { path: '/settings/convert', label: 'Conversion', icon: 'convert' },
     { path: '/settings/server', label: 'Media server', icon: 'server' },
+    { path: '/settings/devices', label: 'Devices', icon: 'devices' },
   ]
 </script>
 

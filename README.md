@@ -21,6 +21,7 @@ services:
       - ./jellybox-companion:/data     # jobs, settings, work files
     ports:
       - "4550:4550"
+      - "7361:7361/udp"                # lets JellyBox find the companion
     restart: unless-stopped
 ```
 
@@ -53,6 +54,13 @@ Without Docker, run `jellybox-companion reset-password` the same way (add
 `--data-dir` if you started the companion with one). Everyone signed in with that
 account is signed out.
 
+## JellyBox
+
+JellyBox can send music to the companion: drop files on the JellyBox window, or
+pick them on a phone. In JellyBox, open Settings > Companion. It finds the companion
+on your network, or you enter its address, and shows a code. Enter that code on the
+companion's page under Settings > Devices. Remove a device there to cut it off.
+
 ## Updates
 
 The companion checks GitHub for a new release twice a day and shows a banner to
@@ -67,6 +75,7 @@ Every setting is a flag or the matching environment variable.
 |---|---|---|---|
 | `LIBRARY` | `--library` | `/music` in the image | Music folders to import into. Repeat the flag, or separate folders like `PATH`. |
 | `PORT` | `--port` | `4550` | Page and API |
+| `DISCOVERY_PORT` | `--discovery-port` | `7361` | UDP port JellyBox finds the companion on; `0` turns it off |
 | `DATA_DIR` | `--data-dir` | `/data` in the image; `~/.local/share/jellybox-companion`, `~/Library/Application Support/JellyBox Companion` or `%LOCALAPPDATA%\JellyBox Companion` | Database, settings, work files |
 | `WORK_DIR` | `--work-dir` | `DATA_DIR/work` | Uploads and conversion. Needs about twice the size of the biggest upload. |
 | `WORKERS` | `--workers` | `1` | Jobs processed at the same time |

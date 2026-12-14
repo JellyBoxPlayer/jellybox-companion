@@ -21,6 +21,7 @@ import (
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/app"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/audio"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/config"
+	"github.com/JellyBoxPlayer/jellybox-companion/internal/devices"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/events"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/jobs"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/media/backends"
@@ -144,7 +145,7 @@ func newTestServerWithAccounts(t *testing.T) (*client, func(string) *client, str
 	t.Cleanup(cancel)
 	jm.Start(ctx, 1)
 	acc := accounts.New(st)
-	srv, err := New(a, acc, jm, up, broker, fstest.MapFS{"index.html": {Data: []byte("<html>companion</html>")}})
+	srv, err := New(a, acc, devices.New(st), jm, up, broker, fstest.MapFS{"index.html": {Data: []byte("<html>companion</html>")}})
 	if err != nil {
 		t.Fatal(err)
 	}

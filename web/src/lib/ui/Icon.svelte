@@ -1,6 +1,7 @@
 <script>
   import CaretUp from 'phosphor-svelte/lib/CaretUp'
   import ClockCounterClockwise from 'phosphor-svelte/lib/ClockCounterClockwise'
+  import Devices from 'phosphor-svelte/lib/Devices'
   import DownloadSimple from 'phosphor-svelte/lib/DownloadSimple'
   import Folder from 'phosphor-svelte/lib/Folder'
   import HardDrives from 'phosphor-svelte/lib/HardDrives'
@@ -18,6 +19,7 @@
   const icons = {
     import: DownloadSimple, history: ClockCounterClockwise, folder: Folder, layout: Layout, server: HardDrives, convert: Waveform,
     logout: SignOut, menu: List, music: MusicNotes, collapse: CaretUp, trash: Trash, sun: Sun, moon: Moon,
+    devices: Devices,
   }
   const Component = $derived(icons[name])
 </script>

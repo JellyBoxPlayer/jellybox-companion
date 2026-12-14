@@ -19,6 +19,8 @@ import (
 )
 
 type infoView struct {
+	ID        string           `json:"id"`
+	Name      string           `json:"name"`
 	Version   string           `json:"version"`
 	Server    app.ServerStatus `json:"server"`
 	Step      string           `json:"step"`
@@ -33,7 +35,7 @@ type infoView struct {
 
 func (s *Server) info(c *gin.Context) {
 	p := current(c)
-	v := infoView{Version: s.app.Version, Server: s.app.ServerStatus(), Install: s.install()}
+	v := infoView{ID: s.app.ID(), Name: s.app.Name(), Version: s.app.Version, Server: s.app.ServerStatus(), Install: s.install()}
 	tools := s.app.Tools()
 	v.Tools = map[string]bool{"ffmpeg": tools.FFmpeg != "", "ffprobe": tools.FFprobe != ""}
 	if p == nil {

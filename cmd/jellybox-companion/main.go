@@ -20,6 +20,8 @@ import (
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/app"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/audio"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/config"
+	"github.com/JellyBoxPlayer/jellybox-companion/internal/devices"
+	"github.com/JellyBoxPlayer/jellybox-companion/internal/discovery"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/events"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/jobs"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/match"
@@ -112,7 +114,7 @@ func run() error {
 		return err
 	}
 
-	srv, err := api.New(a, accounts.New(st), jm, up, broker, web.Files())
+	srv, err := api.New(a, accounts.New(st), devices.New(st), jm, up, broker, web.Files())
 	if err != nil {
 		return err
 	}
@@ -126,6 +128,10 @@ func run() error {
 		return fmt.Errorf("can't use port %d: %w", cfg.Port, err)
 	}
 	printStartup(cfg, a, ln.Addr())
+	port := ln.Addr().(*net.TCPAddr).Port
+	go discovery.Serve(ctx, cfg.DiscoveryPort, log, func() discovery.Announcement {
+		return discovery.Announcement{ID: a.ID(), Name: a.Name(), Port: port, Version: version}
+	})
 
 	hs := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
 	errc := make(chan error, 1)

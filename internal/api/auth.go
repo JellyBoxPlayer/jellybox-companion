@@ -25,12 +25,18 @@ const (
 var sessionRenewAfter = time.Hour
 
 type principal struct {
-	id    string
-	name  string
-	admin bool
+	id     string
+	name   string
+	admin  bool
+	device string
+	label  string
 }
 
 func (s *Server) identify(c *gin.Context) {
+	if token := bearer(c); token != "" {
+		s.identifyDevice(c, token)
+		return
+	}
 	sess := sessions.Default(c)
 	if uid, ok := sess.Get(sessionUser).(string); ok && uid != "" {
 		u, err := s.accounts.Get(c.Request.Context(), uid)
@@ -48,6 +54,22 @@ func (s *Server) identify(c *gin.Context) {
 			sess.Clear()
 			sess.Save()
 		}
+	}
+	c.Next()
+}
+
+func (s *Server) identifyDevice(c *gin.Context, token string) {
+	ctx := c.Request.Context()
+	d, err := s.devices.Authenticate(ctx, token)
+	if err == nil {
+		var u accounts.User
+		if u, err = s.accounts.Get(ctx, d.UserID); err == nil {
+			c.Set(principalKey, &principal{id: u.ID, name: u.Username, admin: u.Admin, device: d.ID, label: d.Name})
+		}
+	}
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		fail(c, http.StatusInternalServerError, "internal", "The companion's database could not be read.")
+		return
 	}
 	c.Next()
 }
@@ -72,7 +94,7 @@ func (s *Server) requireOwner(c *gin.Context) {
 		fail(c, http.StatusUnauthorized, "sign_in", "Sign in first.")
 		return
 	}
-	if !p.owner() {
+	if !p.owner() || p.device != "" {
 		fail(c, http.StatusForbidden, "not_owner", "Only the companion's admin can change its setup.")
 		return
 	}
@@ -170,13 +192,14 @@ func (s *Server) startSession(c *gin.Context, u accounts.User) {
 }
 
 type userView struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Owner bool   `json:"owner"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Owner  bool   `json:"owner"`
+	Device string `json:"device,omitempty"`
 }
 
 func (p *principal) view() userView {
-	return userView{ID: p.id, Name: p.name, Owner: p.owner()}
+	return userView{ID: p.id, Name: p.name, Owner: p.owner() && p.device == "", Device: p.label}
 }
 
 func (s *Server) session(c *gin.Context) {

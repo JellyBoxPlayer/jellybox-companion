@@ -17,6 +17,7 @@ import (
 
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/accounts"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/app"
+	"github.com/JellyBoxPlayer/jellybox-companion/internal/devices"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/events"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/jobs"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/uploads"
@@ -32,6 +33,7 @@ const (
 type Server struct {
 	app      *app.App
 	accounts *accounts.Service
+	devices  *devices.Service
 	jobs     *jobs.Manager
 	uploads  *uploads.Store
 	broker   *events.Broker
@@ -39,12 +41,12 @@ type Server struct {
 	tus      *handler.Handler
 }
 
-func New(a *app.App, acc *accounts.Service, jm *jobs.Manager, up *uploads.Store, broker *events.Broker, web fs.FS) (*Server, error) {
+func New(a *app.App, acc *accounts.Service, dev *devices.Service, jm *jobs.Manager, up *uploads.Store, broker *events.Broker, web fs.FS) (*Server, error) {
 	tus, err := up.Handler(uploadsPath)
 	if err != nil {
 		return nil, err
 	}
-	return &Server{app: a, accounts: acc, jobs: jm, uploads: up, broker: broker, web: web, tus: tus}, nil
+	return &Server{app: a, accounts: acc, devices: dev, jobs: jm, uploads: up, broker: broker, web: web, tus: tus}, nil
 }
 
 func (s *Server) Handler() (http.Handler, error) {
@@ -67,6 +69,16 @@ func (s *Server) Handler() (http.Handler, error) {
 	v1.POST("/session", authLimiter(), s.login)
 	v1.GET("/session", s.requireUser, s.session)
 	v1.DELETE("/session", s.logout)
+
+	pairLimit := authLimiter()
+	v1.POST("/pair", pairLimit, s.startPairing)
+	v1.GET("/pair/:id", s.pollPairing)
+	v1.DELETE("/device", s.unpairSelf)
+	dev := v1.Group("/devices", s.requireBrowser)
+	dev.GET("", s.listDevices)
+	dev.GET("/lookup", pairLimit, s.lookupPairing)
+	dev.POST("", pairLimit, s.approveDevice)
+	dev.DELETE("/:id", s.removeDevice)
 
 	setup := v1.Group("/setup", s.requireOwner)
 	setup.POST("/server", s.setServer)
@@ -148,6 +160,10 @@ func sentence(err error) string {
 
 func csrf(c *gin.Context) {
 	m := c.Request.Method
+	if p := current(c); p != nil && p.device != "" {
+		c.Next()
+		return
+	}
 	if m != http.MethodGet && m != http.MethodHead && c.GetHeader(csrfHeader) != "1" {
 		_, signedIn := c.Get(principalKey)
 		if signedIn || (m == http.MethodPost && c.GetHeader("Origin") != "") {

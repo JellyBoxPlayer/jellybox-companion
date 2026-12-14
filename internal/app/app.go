@@ -2,8 +2,11 @@ package app
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"log/slog"
+	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
@@ -29,6 +32,7 @@ const (
 	settingLibraries     = "libraries"
 	settingLayout        = "layout"
 	settingConvert       = "convert"
+	settingID            = "companion_id"
 )
 
 var (
@@ -43,6 +47,8 @@ type App struct {
 	Version  string
 	Backends []media.Factory
 	Updates  *update.Checker
+
+	id string
 
 	mu        sync.RWMutex
 	server    *media.Server
@@ -67,6 +73,7 @@ func New(cfg config.Config, st *store.Store, log *slog.Logger, version string, b
 
 func (a *App) Init(ctx context.Context) {
 	a.findTools()
+	a.loadID(ctx)
 	var url string
 	chosen := a.Store.Setting(ctx, settingServerURL, &url) == nil
 	a.Store.Setting(ctx, settingServerKey, &a.serverKey)
@@ -77,6 +84,29 @@ func (a *App) Init(ctx context.Context) {
 		a.autodetect(ctx)
 	}
 	a.RecheckLibraries()
+}
+
+func (a *App) loadID(ctx context.Context) {
+	if a.Store.Setting(ctx, settingID, &a.id) == nil && a.id != "" {
+		return
+	}
+	b := make([]byte, 16)
+	rand.Read(b)
+	a.id = hex.EncodeToString(b)
+	if err := a.Store.SetSetting(ctx, settingID, a.id); err != nil {
+		a.Log.Warn("companion id not saved", "err", err)
+	}
+}
+
+func (a *App) ID() string { return a.id }
+
+func (a *App) Name() string {
+	if !a.Cfg.InContainer {
+		if h, err := os.Hostname(); err == nil {
+			return h
+		}
+	}
+	return a.ServerStatus().Name
 }
 
 func (a *App) Run(ctx context.Context) {
