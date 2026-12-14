@@ -1,5 +1,6 @@
 <script>
   import { api } from '../lib/api.js'
+  import { route, dropQuery } from '../lib/route.svelte.js'
   import { Task } from '../lib/task.svelte.js'
   import { Button, FormRow, IconButton, Notice, PageHeader, Panel, TextField } from '../lib/ui'
 
@@ -13,12 +14,14 @@
     devices = await api('GET', '/devices')
   })
 
+  const lookup = () => task.run(async () => {
+    const r = await api('GET', '/devices/lookup?code=' + encodeURIComponent(code))
+    pending = { code, name: r.name }
+  })
+
   function check(e) {
     e.preventDefault()
-    task.run(async () => {
-      const r = await api('GET', '/devices/lookup?code=' + encodeURIComponent(code))
-      pending = { code, name: r.name }
-    })
+    lookup()
   }
 
   const approve = () => task.run(async () => {
@@ -41,6 +44,13 @@
   const when = (t) => new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 
   load()
+
+  const linked = route.query.get('code')
+  if (linked) {
+    code = linked
+    dropQuery()
+    lookup()
+  }
 </script>
 
 <PageHeader title="Devices" description="JellyBox apps that can send music here." />
