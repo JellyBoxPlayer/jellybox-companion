@@ -184,17 +184,18 @@ func (DiscIDStrategy) Find(ctx context.Context, src Source, a intake.Album) (*Re
 		if err != nil {
 			continue
 		}
-		score := res.Drift
+		s := score(res, r, a)
 		if a.Preview.Barcode != "" && string(r.Barcode) == a.Preview.Barcode {
-			score -= 1000
+			s -= 1000
 		}
 		if r.Status == "Official" {
-			score--
+			s--
 		}
-		if best == nil || score < bestScore {
-			best, bestScore = res, score
+		if best == nil || s < bestScore {
+			best, bestScore = res, s
 		}
 	}
+	promote(best, a)
 	return best, nil
 }
 
@@ -239,6 +240,7 @@ func (SearchStrategy) Find(ctx context.Context, src Source, a intake.Album) (*Re
 
 func bestOf(ctx context.Context, src Source, a intake.Album, found []mb.Release, lookups int, maxDrift float64, status string) (*Result, error) {
 	var best *Result
+	bestScore := 0.0
 	for _, cand := range found[:min(lookups, len(found))] {
 		r, err := src.Release(ctx, string(cand.ID))
 		if err != nil {
@@ -248,10 +250,11 @@ func bestOf(ctx context.Context, src Source, a intake.Album, found []mb.Release,
 		if err != nil || res.Drift > maxDrift {
 			continue
 		}
-		if best == nil || res.Drift < best.Drift {
-			best = res
+		if s := score(res, r, a); best == nil || s < bestScore {
+			best, bestScore = res, s
 		}
 	}
+	promote(best, a)
 	return best, nil
 }
 
