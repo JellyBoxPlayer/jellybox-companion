@@ -1,5 +1,7 @@
 # JellyBox Companion
 
+![JellyBox Companion import page](docs/screenshot.png)
+
 JellyBox Companion is a small app that runs next to your Navidrome, Jellyfin, Emby or any other server and does these things(adding as I'm developing them)
 
 ## Cue splitting
@@ -9,6 +11,14 @@ Cue splitting import allows you to drag & drop cue/flac files, folder or zip arc
 
 Drag & drop any folder, zip archive or just a file to companion. App will identify your files, enrich metadata and put them into your music folder for your server to pick it up
 
+
+## JellyBox player integration
+
+[JellyBox](https://jellybox.app) can import music straight from the player. Connect
+the companion in **Settings → Integrations**, then drag and drop folders or files
+onto JellyBox and it imports them.
+
+![Importing an album by dragging it into JellyBox](docs/player-import.gif)
 
 ## Docker
 
