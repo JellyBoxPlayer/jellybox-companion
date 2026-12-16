@@ -111,13 +111,13 @@ func TestJellyfinKeyFoldersAndScan(t *testing.T) {
 	if err != nil || len(folders) != 1 || folders[0].Path != "/data/music" {
 		t.Fatalf("folders = %+v, %v", folders, err)
 	}
-	if err := s.Rescan(ctx, folders[0], "Band/Record (2004)"); err != nil {
+	if err := s.Rescan(ctx, folders[0], []string{"Band/Record (2004)", "Band/Other (2005)"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Rescan(ctx, media.Folder{}, "Band/Record (2004)"); err != nil {
+	if err := s.Rescan(ctx, media.Folder{}, []string{"Band/Record (2004)"}); err != nil {
 		t.Fatal(err)
 	}
-	if len(jf.scanned) != 1 || jf.scanned[0] != "/data/music/Band/Record (2004)" || jf.refresh != 1 {
+	if len(jf.scanned) != 2 || jf.scanned[0] != "/data/music/Band/Record (2004)" || jf.scanned[1] != "/data/music/Band/Other (2005)" || jf.refresh != 1 {
 		t.Fatalf("scanned %q, full scans %d", jf.scanned, jf.refresh)
 	}
 }
@@ -160,7 +160,7 @@ func (f *fakeND) server(t *testing.T) *httptest.Server {
 			fail(w, 50)
 			return
 		}
-		f.targets = append(f.targets, r.URL.Query().Get("target"))
+		f.targets = append(f.targets, r.URL.Query()["target"]...)
 		reply(w, `,"scanStatus":{"scanning":true}`)
 	}))
 	srv := httptest.NewServer(mux)
@@ -201,10 +201,10 @@ func TestNavidromeKeyFoldersAndScan(t *testing.T) {
 	if err != nil || len(folders) != 1 || folders[0].ID != "1" {
 		t.Fatalf("folders = %+v, %v", folders, err)
 	}
-	if err := s.Rescan(ctx, folders[0], "Band/Record (2004)"); err != nil {
+	if err := s.Rescan(ctx, folders[0], []string{"Band/Record (2004)", "Band/Other (2005)"}); err != nil {
 		t.Fatal(err)
 	}
-	if len(nd.targets) != 1 || nd.targets[0] != "1:Band/Record (2004)" {
+	if len(nd.targets) != 2 || nd.targets[0] != "1:Band/Record (2004)" || nd.targets[1] != "1:Band/Other (2005)" {
 		t.Fatalf("scan targets = %q", nd.targets)
 	}
 }

@@ -171,9 +171,13 @@ func (b *Backend) Folders(ctx context.Context) ([]media.Folder, error) {
 	return out, nil
 }
 
-func (b *Backend) Rescan(ctx context.Context, f media.Folder, rel string) error {
+func (b *Backend) Rescan(ctx context.Context, f media.Folder, rels []string) error {
 	if f.ID != "" {
-		err := b.checked(b.call(ctx, "startScan", url.Values{"target": {f.ID + ":" + rel}}, nil))
+		q := url.Values{}
+		for _, rel := range rels {
+			q.Add("target", f.ID+":"+rel)
+		}
+		err := b.checked(b.call(ctx, "startScan", q, nil))
 		if err == nil || errors.Is(err, media.ErrBadKey) || errors.Is(err, media.ErrNotAdmin) {
 			return err
 		}

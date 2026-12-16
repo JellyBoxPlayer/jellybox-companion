@@ -83,7 +83,7 @@ type Options struct {
 	Covers    CoverFetcher
 	Layout    func() layout.Layout
 	Convert   func() convert.Settings
-	Rescan    func(ctx context.Context, library, rel string) (string, error)
+	Rescan    func(ctx context.Context, library string, rels []string) (string, error)
 	WorkDir   string
 	Log       *slog.Logger
 }
@@ -99,7 +99,7 @@ type Manager struct {
 	covers  CoverFetcher
 	layout  func() layout.Layout
 	convert func() convert.Settings
-	rescan  func(ctx context.Context, library, rel string) (string, error)
+	rescan  func(ctx context.Context, library string, rels []string) (string, error)
 	dir     string
 	limits  intake.Limits
 	log     *slog.Logger
@@ -112,6 +112,10 @@ type Manager struct {
 	running sync.Mutex
 	cancels map[string]context.CancelFunc
 	ctxs    map[string]context.Context
+
+	queue  sync.Mutex
+	active int
+	toScan []placedFolder
 }
 
 func NewManager(o Options) *Manager {
@@ -162,7 +166,7 @@ func (m *Manager) Start(ctx context.Context, workers int) error {
 		}
 		for i, a := range j.Albums {
 			if a.inProgress() {
-				m.albums <- albumRef{job: j.ID, index: i}
+				m.enqueue(albumRef{job: j.ID, index: i})
 			}
 		}
 	}

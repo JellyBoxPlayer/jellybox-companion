@@ -88,7 +88,7 @@ func (b *Backend) Folders(ctx context.Context) ([]media.Folder, error) {
 	return out, nil
 }
 
-func (b *Backend) Rescan(ctx context.Context, f media.Folder, rel string) error {
+func (b *Backend) Rescan(ctx context.Context, f media.Folder, rels []string) error {
 	if f.Path == "" {
 		return media.KeyError(b.c.Post(ctx, "/Library/Refresh", b.auth(), nil))
 	}
@@ -96,7 +96,10 @@ func (b *Backend) Rescan(ctx context.Context, f media.Folder, rel string) error 
 	if strings.Contains(f.Path, `\`) && !strings.Contains(f.Path, "/") {
 		sep = `\`
 	}
-	full := strings.TrimRight(f.Path, `/\`) + sep + strings.ReplaceAll(rel, "/", sep)
-	body := map[string]any{"Updates": []map[string]string{{"Path": full, "UpdateType": "Created"}}}
-	return media.KeyError(b.c.Post(ctx, "/Library/Media/Updated", b.auth(), body))
+	updates := make([]map[string]string, 0, len(rels))
+	for _, rel := range rels {
+		full := strings.TrimRight(f.Path, `/\`) + sep + strings.ReplaceAll(rel, "/", sep)
+		updates = append(updates, map[string]string{"Path": full, "UpdateType": "Created"})
+	}
+	return media.KeyError(b.c.Post(ctx, "/Library/Media/Updated", b.auth(), map[string]any{"Updates": updates}))
 }

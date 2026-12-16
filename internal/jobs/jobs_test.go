@@ -12,6 +12,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -469,28 +472,54 @@ func TestSingleGoesUnderSingles(t *testing.T) {
 	}
 }
 
-func TestAddedAlbumIsRescanned(t *testing.T) {
+func TestAlbumsAddedTogetherShareOneRescan(t *testing.T) {
 	needFFmpeg(t)
 	lib := t.TempDir()
-	var asked []string
+	var (
+		mu    sync.Mutex
+		asked []string
+	)
+	var hold atomic.Bool
+	gate := make(chan struct{})
 	m, up, broker := setupWith(t, audio.FFprobe{}, func(o *Options) {
-		o.Rescan = func(_ context.Context, library, rel string) (string, error) {
-			asked = append(asked, library+"|"+rel)
+		o.Layout = func() layout.Layout {
+			if hold.Load() {
+				<-gate
+			}
+			return layout.Default()
+		}
+		o.Rescan = func(_ context.Context, library string, rels []string) (string, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			asked = append(asked, library+"|"+strings.Join(rels, "|"))
 			return "Home", nil
 		}
 	}, lib)
 	ch, stop := broker.Subscribe()
 	defer stop()
+	ctx := context.Background()
 
-	j := reviewJob(t, m, up, ch, "a", simpleCue)
-	if _, err := m.Add(context.Background(), j.ID, 0, "", ""); err != nil {
+	first := reviewJob(t, m, up, ch, "a", simpleCue)
+	second := reviewJob(t, m, up, ch, "b", strings.ReplaceAll(strings.ReplaceAll(simpleCue, "Record", "Other"), "2004", "2005"))
+	hold.Store(true)
+	if _, err := m.Add(ctx, first.ID, 0, "", ""); err != nil {
 		t.Fatal(err)
 	}
-	done := waitState(t, ch, j.ID, StateDone)
-	if len(asked) != 1 || asked[0] != lib+"|Band/Record (2004)" {
-		t.Fatalf("rescans = %q", asked)
+	if _, err := m.Add(ctx, second.ID, 0, "", ""); err != nil {
+		t.Fatal(err)
 	}
-	if a := done.Albums[0]; a.Rescan != "Asked Home to scan the new folder." || a.RescanErr {
-		t.Fatalf("album = %+v", a)
+	hold.Store(false)
+	close(gate)
+
+	want := "Asked Home to scan the 2 new folders."
+	for _, id := range []string{first.ID, second.ID} {
+		if a := waitAlbum(t, m, id, func(a Album) bool { return a.Rescan != "" }); a.Rescan != want || a.RescanErr {
+			t.Fatalf("album = %+v", a)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(asked) != 1 || asked[0] != lib+"|Band/Record (2004)|Band/Other (2005)" {
+		t.Fatalf("rescans = %q", asked)
 	}
 }

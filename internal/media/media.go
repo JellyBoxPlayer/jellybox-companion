@@ -37,7 +37,7 @@ type Backend interface {
 	Probe(ctx context.Context) (Info, error)
 	Check(ctx context.Context) (Account, error)
 	Folders(ctx context.Context) ([]Folder, error)
-	Rescan(ctx context.Context, f Folder, rel string) error
+	Rescan(ctx context.Context, f Folder, rels []string) error
 }
 
 type Factory func(c *Client) Backend

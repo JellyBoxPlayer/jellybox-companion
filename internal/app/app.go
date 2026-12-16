@@ -360,7 +360,7 @@ func (a *App) SetServerFolder(ctx context.Context, lib, folder string) error {
 	return a.Store.SetSetting(ctx, settingServerFolders, m)
 }
 
-func (a *App) Rescan(ctx context.Context, lib, rel string) (string, error) {
+func (a *App) Rescan(ctx context.Context, lib string, rels []string) (string, error) {
 	a.mu.RLock()
 	s, works := a.server, a.server != nil && a.serverKey != "" && a.keyErr == nil
 	var folder media.Folder
@@ -373,7 +373,7 @@ func (a *App) Rescan(ctx context.Context, lib, rel string) (string, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	return s.Info.Name, s.Rescan(ctx, folder, rel)
+	return s.Info.Name, s.Rescan(ctx, folder, rels)
 }
 
 func (a *App) Libraries() []string {

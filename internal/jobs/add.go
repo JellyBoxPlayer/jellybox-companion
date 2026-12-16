@@ -54,7 +54,7 @@ func (m *Manager) Add(ctx context.Context, id string, index int, lib, duplicate 
 	if err != nil {
 		return nil, err
 	}
-	m.albums <- albumRef{job: id, index: index}
+	m.enqueue(albumRef{job: id, index: index})
 	return j, nil
 }
 
@@ -65,6 +65,7 @@ func (m *Manager) addQueued(ctx context.Context) {
 			return
 		case ref := <-m.albums:
 			m.addAlbum(ref)
+			m.albumFinished()
 		}
 	}
 }
@@ -163,11 +164,11 @@ func (m *Manager) placeAlbum(ctx context.Context, ref albumRef, album Album, out
 		return
 	}
 	os.RemoveAll(out)
-	rescan, rescanErr := m.askForRescan(ctx, lib, res.Path)
+	m.placed(ref, lib, res.Path)
 	j, err := m.update(ctx, ref.job, func(j *Job) error {
 		a := &j.Albums[ref.index]
 		a.State, a.Placed, a.Progress, a.Existing, a.ExistingLibrary = AlbumDone, res.Path, 1, "", ""
-		a.Rescan, a.RescanErr = rescan, rescanErr
+		a.Rescan, a.RescanErr = "", false
 		if replace != "" {
 			a.Replaced, _ = filepath.Rel(lib, replace)
 		}
@@ -180,21 +181,6 @@ func (m *Manager) placeAlbum(ctx context.Context, ref albumRef, album Album, out
 	if err == nil && j.State == StateDone {
 		m.finishJob(ref.job)
 	}
-}
-
-func (m *Manager) askForRescan(ctx context.Context, lib, rel string) (string, bool) {
-	if m.rescan == nil {
-		return "", false
-	}
-	name, err := m.rescan(ctx, lib, rel)
-	switch {
-	case name == "":
-		return "", false
-	case err != nil:
-		m.log.Warn("the media server didn't start a scan", "server", name, "err", err)
-		return name + " didn't start a scan (" + err.Error() + "). The album shows up after its next scan.", true
-	}
-	return "Asked " + name + " to scan the new folder.", false
 }
 
 func (m *Manager) Skip(ctx context.Context, id string, index int) (*Job, error) {
