@@ -20,6 +20,50 @@ onto JellyBox and it imports them.
 
 ![Importing an album by dragging it into JellyBox](docs/player-import.gif)
 
+## Lidarr
+
+Lidarr can't import single-file rips (one FLAC/APE/WV image plus a `.cue`): they stay
+in Activity → Queue as "Downloaded – Unable to Import". The companion watches that
+queue, splits those rips, and hands the tracks back to Lidarr, which imports them as
+usual and tells your media server to scan.
+
+- Only stuck downloads that Lidarr has matched to an album and that contain a cue
+  sheet are touched. The torrent's files are copied, never changed, so seeding goes on.
+- The album is tagged with the release Lidarr grabbed. If the rip has a different
+  number of tracks, the job waits on the companion page for you to check it.
+- Each download is picked up once. Lidarr is checked every 2 minutes.
+
+To set it up, add your download folder to the companion (read-only is enough):
+
+```yaml
+    volumes:
+      - /srv/music:/music
+      - /srv/downloads:/downloads:ro   # the folder your torrent client downloads to
+```
+
+Then paste Lidarr's API key (Lidarr: Settings → General) under **Settings → Lidarr**
+on the companion's page. Everything else is found on its own:
+
+- **Lidarr's address**: the companion tries `lidarr:8686`, `localhost:8686` and the
+  media server's host. Type the address only if it doesn't find it.
+- **Where split albums go**: through a hidden folder in your music folder, which Lidarr
+  already uses as its root folder. The companion checks that both see the same folder
+  and works out Lidarr's path for it. Lidarr then moves the tracks into place.
+- **Downloads**: Lidarr reports where each download is, for example
+  `/data/torrents/[FLAC] Some Release (2004)`. The companion looks for a folder with
+  that name inside its own mounts, so the path inside the container doesn't have to
+  match and the download folder can be as messy as you like. Before using a folder it
+  compares the files with what Lidarr sees there (names and sizes), so a different
+  folder that happens to have the same name is never picked.
+
+Each torrent needs its own folder, which Lidarr needs anyway: in qBittorrent keep
+**Torrent content layout** on "Original" or "Create subfolder". Downloads that are a
+single file (one `.zip`, `.rar` or audio file) are left alone.
+
+If Lidarr uses a different music folder than the companion, or the automatic checks
+fail, the page says what's wrong; **Advanced** has a hand-off folder and download path
+mappings for those setups.
+
 ## Docker
 
 ```yaml

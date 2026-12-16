@@ -50,17 +50,18 @@ var (
 )
 
 type Job struct {
-	ID        string    `json:"id"`
-	Owner     string    `json:"owner"`
-	OwnerName string    `json:"owner_name"`
-	State     string    `json:"state"`
-	Error     string    `json:"error,omitempty"`
-	Files     []string  `json:"files"`
-	Albums    []Album   `json:"albums"`
-	Ignored   []string  `json:"ignored"`
-	Warnings  []string  `json:"warnings"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID        string        `json:"id"`
+	Owner     string        `json:"owner"`
+	OwnerName string        `json:"owner_name"`
+	State     string        `json:"state"`
+	Error     string        `json:"error,omitempty"`
+	Files     []string      `json:"files"`
+	Albums    []Album       `json:"albums"`
+	Ignored   []string      `json:"ignored"`
+	Warnings  []string      `json:"warnings"`
+	Lidarr    *LidarrOrigin `json:"lidarr,omitempty"`
+	CreatedAt time.Time     `json:"created_at"`
+	UpdatedAt time.Time     `json:"updated_at"`
 }
 
 type Libraries interface {
@@ -84,6 +85,7 @@ type Options struct {
 	Layout    func() layout.Layout
 	Convert   func() convert.Settings
 	Rescan    func(ctx context.Context, library string, rels []string) (string, error)
+	Handoff   Handoff
 	WorkDir   string
 	Log       *slog.Logger
 }
@@ -100,6 +102,7 @@ type Manager struct {
 	layout  func() layout.Layout
 	convert func() convert.Settings
 	rescan  func(ctx context.Context, library string, rels []string) (string, error)
+	handoff Handoff
 	dir     string
 	limits  intake.Limits
 	log     *slog.Logger
@@ -121,7 +124,7 @@ type Manager struct {
 func NewManager(o Options) *Manager {
 	m := &Manager{
 		store: o.Store, uploads: o.Uploads, prober: o.Prober, broker: o.Broker, libs: o.Libraries,
-		ffmpeg: o.FFmpeg, matcher: o.Matcher, covers: o.Covers, layout: o.Layout, convert: o.Convert, rescan: o.Rescan,
+		ffmpeg: o.FFmpeg, matcher: o.Matcher, covers: o.Covers, layout: o.Layout, convert: o.Convert, rescan: o.Rescan, handoff: o.Handoff,
 		dir: filepath.Join(o.WorkDir, "jobs"), limits: intake.DefaultLimits, log: o.Log,
 		analysis: make(chan string, 1024), albums: make(chan albumRef, 4096),
 		cancels: map[string]context.CancelFunc{}, ctxs: map[string]context.Context{},

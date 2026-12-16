@@ -14,6 +14,7 @@
   import ServerPage from './pages/ServerPage.svelte'
   import ConvertPage from './pages/ConvertPage.svelte'
   import DevicesPage from './pages/DevicesPage.svelte'
+  import LidarrPage from './pages/LidarrPage.svelte'
   import UpdateBanner from './components/UpdateBanner.svelte'
 
   let info = $state(null)
@@ -78,6 +79,8 @@
       <ServerPage {info} onChange={refresh} />
     {:else if page === '/settings/devices'}
       <DevicesPage />
+    {:else if page === '/settings/lidarr'}
+      <LidarrPage />
     {:else}
       <ImportPage {info} />
     {/if}

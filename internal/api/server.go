@@ -93,6 +93,9 @@ func (s *Server) Handler() (http.Handler, error) {
 	setup.POST("/layout/preview", s.previewLayout)
 	setup.GET("/convert", s.getConvert)
 	setup.PUT("/convert", s.setConvert)
+	setup.GET("/lidarr", s.getLidarr)
+	setup.PUT("/lidarr", s.setLidarr)
+	setup.DELETE("/lidarr", s.disconnectLidarr)
 
 	imp := v1.Group("", s.requireImporter)
 	imp.Any("/uploads/*path", s.upload)

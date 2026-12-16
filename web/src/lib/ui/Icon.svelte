@@ -8,6 +8,7 @@
   import Layout from 'phosphor-svelte/lib/Layout'
   import List from 'phosphor-svelte/lib/List'
   import MusicNotes from 'phosphor-svelte/lib/MusicNotes'
+  import PlugsConnected from 'phosphor-svelte/lib/PlugsConnected'
   import SignOut from 'phosphor-svelte/lib/SignOut'
   import Trash from 'phosphor-svelte/lib/Trash'
   import Sun from 'phosphor-svelte/lib/Sun'
@@ -19,7 +20,7 @@
   const icons = {
     import: DownloadSimple, history: ClockCounterClockwise, folder: Folder, layout: Layout, server: HardDrives, convert: Waveform,
     logout: SignOut, menu: List, music: MusicNotes, collapse: CaretUp, trash: Trash, sun: Sun, moon: Moon,
-    devices: Devices,
+    devices: Devices, lidarr: PlugsConnected,
   }
   const Component = $derived(icons[name])
 </script>

@@ -20,15 +20,26 @@ func (m *Manager) Add(ctx context.Context, id string, index int, lib, duplicate 
 	if duplicate != "" && duplicate != DuplicateReplace && duplicate != DuplicateAnother {
 		return nil, ErrBadDuplicate
 	}
-	libs := m.libs.Libraries()
-	if len(libs) == 0 {
-		return nil, ErrNoLibrary
+	current, err := m.Get(ctx, id)
+	if err != nil {
+		return nil, err
 	}
-	if lib == "" {
-		lib = libs[0]
-	}
-	if !slices.Contains(libs, lib) {
-		return nil, ErrNotALibrary
+	if current.Lidarr != nil {
+		lib, duplicate = "", ""
+		if m.handoff == nil {
+			return nil, ErrNoHandoff
+		}
+	} else {
+		libs := m.libs.Libraries()
+		if len(libs) == 0 {
+			return nil, ErrNoLibrary
+		}
+		if lib == "" {
+			lib = libs[0]
+		}
+		if !slices.Contains(libs, lib) {
+			return nil, ErrNotALibrary
+		}
 	}
 	j, err := m.update(ctx, id, func(j *Job) error {
 		if index < 0 || index >= len(j.Albums) {
@@ -77,6 +88,7 @@ func (m *Manager) outDir(ref albumRef) string {
 func (m *Manager) addAlbum(ref albumRef) {
 	ctx := m.jobCtx(ref.job)
 	var album Album
+	var origin *LidarrOrigin
 	_, err := m.update(ctx, ref.job, func(j *Job) error {
 		if ref.index >= len(j.Albums) || j.Albums[ref.index].State == AlbumDone {
 			return ErrNoAlbum
@@ -85,7 +97,7 @@ func (m *Manager) addAlbum(ref albumRef) {
 		if !a.Converted {
 			a.State, a.Progress = AlbumProcessing, 0
 		}
-		album = *a
+		album, origin = *a, j.Lidarr
 		return nil
 	})
 	if err != nil {
@@ -93,6 +105,10 @@ func (m *Manager) addAlbum(ref albumRef) {
 	}
 	out := m.outDir(ref)
 	if !album.Converted && !m.convertAlbum(ctx, ref, album, out) {
+		return
+	}
+	if origin != nil {
+		m.handOff(ctx, ref, origin, out)
 		return
 	}
 	m.placeAlbum(ctx, ref, album, out)

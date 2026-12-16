@@ -67,7 +67,7 @@ func (m *Manager) refreshExisting(ctx context.Context, ref albumRef) {
 		return
 	}
 	a := j.Albums[ref.index]
-	if a.State == AlbumDone || a.Matching {
+	if j.Lidarr != nil || a.State == AlbumDone || a.Matching {
 		return
 	}
 	libs := m.libs.Libraries()

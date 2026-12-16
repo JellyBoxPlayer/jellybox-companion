@@ -42,7 +42,12 @@ func (m *Manager) enrich(ctx context.Context, id string) {
 			continue
 		}
 		m.updateAlbum(ctx, ref, func(a *Album) { a.Matching = true })
-		res := m.matcher.Match(ctx, a.Album)
+		var res match.Result
+		if j.Lidarr != nil {
+			res = m.lidarrMatch(ctx, j.Lidarr, a)
+		} else {
+			res = m.matcher.Match(ctx, a.Album)
+		}
 		if ctx.Err() != nil {
 			return
 		}
@@ -54,6 +59,9 @@ func (m *Manager) enrich(ctx context.Context, id string) {
 		})
 	}
 	m.refreshJob(ctx, j)
+	if j.Lidarr != nil {
+		m.autoHandOff(ctx, id)
+	}
 }
 
 func (m *Manager) UseMatch(ctx context.Context, id string, index int, use bool) (*Job, error) {

@@ -24,6 +24,7 @@ import (
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/discovery"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/events"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/jobs"
+	"github.com/JellyBoxPlayer/jellybox-companion/internal/lidarr"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/match"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/media/backends"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/musicbrainz"
@@ -107,12 +108,26 @@ func run() error {
 	mbc := musicbrainz.New(version, st)
 	jm := jobs.NewManager(jobs.Options{
 		Store: st, Uploads: up, Prober: audio.FFprobe{Path: a.Tools().FFprobe}, Broker: broker,
-		Libraries: a, FFmpeg: a.Tools().FFmpeg, WorkDir: cfg.WorkDir, Log: log, Layout: a.Layout, Convert: a.Convert, Rescan: a.Rescan,
+		Libraries: a, FFmpeg: a.Tools().FFmpeg, WorkDir: cfg.WorkDir, Log: log, Layout: a.Layout, Convert: a.Convert, Rescan: a.Rescan, Handoff: a,
 		Matcher: &match.Matcher{Source: mbc}, Covers: mbc,
 	})
 	if err := jm.Start(ctx, cfg.Workers); err != nil {
 		return err
 	}
+	watcher := &lidarr.Watcher{
+		Settings: a.LidarrSettings, Client: a.LidarrClient, Handled: a.LidarrHandled, Mark: a.MarkLidarrHandled, Log: log,
+		Roots: lidarr.MountRoots, Missing: a.LidarrMissing,
+		Sink: func(ctx context.Context, d lidarr.Download) (string, error) {
+			j, err := jm.FromLidarr(ctx, jobs.LidarrOrigin{
+				DownloadID: d.DownloadID, Title: d.Title, Artist: d.Artist, Album: d.Album, ReleaseID: d.ReleaseID, Tracks: d.Tracks,
+			}, d.Dir)
+			if err != nil {
+				return "", err
+			}
+			return j.ID, nil
+		},
+	}
+	go watcher.Run(ctx)
 
 	srv, err := api.New(a, accounts.New(st), devices.New(st), jm, up, broker, web.Files())
 	if err != nil {

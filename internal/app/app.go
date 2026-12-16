@@ -19,6 +19,7 @@ import (
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/convert"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/layout"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/library"
+	"github.com/JellyBoxPlayer/jellybox-companion/internal/lidarr"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/media"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/media/navidrome"
 	"github.com/JellyBoxPlayer/jellybox-companion/internal/store"
@@ -49,6 +50,10 @@ type App struct {
 	Updates  *update.Checker
 
 	id string
+
+	lidarrMu      sync.Mutex
+	lidarrHandoff *lidarr.Handoff
+	lidarrMissing string
 
 	mu        sync.RWMutex
 	server    *media.Server
