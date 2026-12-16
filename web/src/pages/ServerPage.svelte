@@ -1,7 +1,7 @@
 <script>
   import { api, serverLabel } from '../lib/api.js'
   import { Task } from '../lib/task.svelte.js'
-  import { Badge, Button, FormRow, Notice, PageHeader, Panel, Select, StatusDot, TextField } from '../lib/ui'
+  import { Button, FormRow, Notice, PageHeader, Panel, Select, StatusDot, TextField } from '../lib/ui'
 
   let { info, onChange } = $props()
   let url = $state('')
@@ -52,17 +52,10 @@
       {#if server.reachable}
         <StatusDot kind={server.key_works ? 'ok' : 'off'} />
         <span><strong>{server.name}</strong> · {serverLabel(server.type)} {server.version}</span>
-        {#if server.key_works}
-          <Badge kind="ok">Will ask the server to scan after each import</Badge>
-        {:else if server.has_key}
-          <Badge kind="warn">API key not working</Badge>
-        {:else}
-          <Badge>No API key</Badge>
-        {/if}
       {:else if server.configured}
         <StatusDot kind="error" /><span>Can't reach the server. Importing still works.</span>
       {:else}
-        <StatusDot kind="off" /><span>Not connected</span><Badge>Optional</Badge>
+        <StatusDot kind="off" /><span>Not connected</span>
       {/if}
     </div>
     {#if server.url}<code>{server.url}</code>{/if}

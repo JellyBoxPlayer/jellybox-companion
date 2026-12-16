@@ -127,6 +127,11 @@ func newTestServer(t *testing.T) (*client, func(string) *client, string) {
 }
 
 func newTestServerWithAccounts(t *testing.T) (*client, func(string) *client, string, *accounts.Service) {
+	c, nc, music, acc, _ := newTestServerWithJobs(t)
+	return c, nc, music, acc
+}
+
+func newTestServerWithJobs(t *testing.T) (*client, func(string) *client, string, *accounts.Service, *jobs.Manager) {
 	t.Helper()
 	data, music := t.TempDir(), t.TempDir()
 	cfg := config.Config{DataDir: data, WorkDir: filepath.Join(data, "work"), Workers: 1}
@@ -159,7 +164,7 @@ func newTestServerWithAccounts(t *testing.T) (*client, func(string) *client, str
 		jar, _ := cookiejar.New(nil)
 		return &client{t: t, base: hs.URL, http: &http.Client{Jar: jar}}
 	}
-	return newClient(""), newClient, music, acc
+	return newClient(""), newClient, music, acc, jm
 }
 
 func TestFullFlow(t *testing.T) {

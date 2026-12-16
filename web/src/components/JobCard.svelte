@@ -6,6 +6,7 @@
   let showIgnored = $state(false)
 
   const when = $derived(new Date(job.created_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))
+  const subtitle = $derived(job.lidarr ? `${when} · From Lidarr: ${job.lidarr.title || job.lidarr.download_id}` : when)
   const title = $derived(
     job.state === 'analysing' ? `Looking at ${job.files.length} file${job.files.length === 1 ? '' : 's'}…`
     : job.state === 'done' ? 'Added to your library'
@@ -14,7 +15,7 @@
   )
 </script>
 
-<Panel {title} subtitle={when} flush>
+<Panel {title} {subtitle} icon={job.lidarr ? 'lidarr' : ''} flush>
   {#snippet actions()}
     <Button variant="ghost" size="sm" onclick={onRemove}>{job.state === 'analysing' ? 'Cancel' : 'Remove'}</Button>
   {/snippet}

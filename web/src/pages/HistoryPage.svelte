@@ -50,7 +50,8 @@
       <button class="card" class:active={item.key === openKey} onclick={() => toggle(item.key)} aria-expanded={item.key === openKey}>
         <div class="art">
           <Cover jobId={item.job.id} index={item.index} rev={item.album.cover_rev || 0} fluid />
-          {#if item.album.state === 'skipped'}<span class="tag"><Badge>Skipped</Badge></span>{/if}
+          {#if item.album.state === 'skipped'}<span class="tag"><Badge>Skipped</Badge></span>
+          {:else if item.job.lidarr}<span class="tag"><Badge><span class="from"><Icon name="lidarr" size={12} />Lidarr</span></Badge></span>{/if}
         </div>
         <span class="title">{item.shown.title || 'Unknown album'}</span>
         <span class="artist">{item.shown.artist || 'Unknown artist'}</span>
@@ -148,4 +149,5 @@
   .empty p { margin: 0; color: var(--muted); }
   @media (max-width: 860px) { .tracks { columns: 1; } }
   @media (max-width: 560px) { .detail-inner { flex-direction: column; } }
+  .from { display: inline-flex; align-items: center; gap: 0.3rem; }
 </style>

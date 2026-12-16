@@ -67,7 +67,7 @@
   load()
 </script>
 
-<PageHeader title="Lidarr" description="Optional. Lidarr can't import single-file rips with a cue sheet. The companion picks those up from Lidarr's queue, splits them, and hands the tracks back to Lidarr." />
+<PageHeader title="Lidarr" icon="lidarr" description="Optional. Lidarr can't import single-file rips with a cue sheet. The companion picks those up from Lidarr's queue, splits them, and hands the tracks back to Lidarr." />
 
 {#if loadError}
   <Notice kind="error">{loadError}</Notice>
@@ -90,7 +90,7 @@
         {:else if status.configured}
           <StatusDot kind="error" /><span>Can't reach Lidarr.</span>
         {:else}
-          <StatusDot kind="off" /><span>Not connected</span><Badge>Optional</Badge>
+          <StatusDot kind="off" /><span>Not connected</span>
         {/if}
       </div>
       {#if status.url}<code>{status.url}</code>{/if}

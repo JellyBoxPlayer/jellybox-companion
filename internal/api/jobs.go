@@ -57,13 +57,23 @@ func (s *Server) createJob(c *gin.Context) {
 func (s *Server) listJobs(c *gin.Context) {
 	p := current(c)
 	owner := p.id
-	if p.admin && c.Query("all") == "1" {
+	withLidarr := p.admin && p.device == ""
+	if p.admin && c.Query("all") == "1" || withLidarr {
 		owner = ""
 	}
 	list, err := s.jobs.List(c.Request.Context(), owner)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "internal", "Jobs could not be loaded.")
 		return
+	}
+	if withLidarr && c.Query("all") != "1" {
+		mine := make([]*jobs.Job, 0, len(list))
+		for _, j := range list {
+			if j.Owner == p.id || j.Owner == jobs.LidarrOwner {
+				mine = append(mine, j)
+			}
+		}
+		list = mine
 	}
 	c.JSON(http.StatusOK, list)
 }
@@ -327,7 +337,7 @@ func (s *Server) events(c *gin.Context) {
 			if !ok {
 				return false
 			}
-			if e.Owner == p.id || p.admin {
+			if e.Owner == p.id || p.admin && p.device == "" {
 				c.SSEvent(e.Type, e.Data)
 			}
 			return true
