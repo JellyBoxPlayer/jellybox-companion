@@ -71,6 +71,8 @@
               <dl>
                 {#if open.album.state === 'skipped'}
                   <dt>Status</dt><dd>Skipped</dd>
+                {:else if open.job.lidarr}
+                  <dt>Status</dt><dd><Badge kind="ok">Converted for Lidarr</Badge></dd>
                 {:else}
                   <dt>Folder</dt><dd><code>{open.album.placed}</code>{#if open.album.replaced}<span class="muted">{' · '}replaced the old copy</span>{/if}</dd>
                   {#if open.album.rescan}<dt>Media server</dt><dd>{open.album.rescan}</dd>{/if}

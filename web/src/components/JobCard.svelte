@@ -31,7 +31,7 @@
   {/if}
 
   {#each job.albums as album, i (i)}
-    <AlbumCard {album} jobId={job.id} index={i} {libraries} />
+    <AlbumCard {album} jobId={job.id} index={i} {libraries} lidarr={!!job.lidarr} />
   {/each}
 
   {#if job.ignored?.length}

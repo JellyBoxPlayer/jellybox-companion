@@ -8,7 +8,7 @@
   import EditAlbum from './EditAlbum.svelte'
   import ReleasePicker from './ReleasePicker.svelte'
 
-  let { album, jobId, index, libraries = [] } = $props()
+  let { album, jobId, index, libraries = [], lidarr = false } = $props()
   let editing = $state(false)
   let picking = $state(false)
   let target = $state('')
@@ -45,7 +45,7 @@
     <AlbumSummary {album} />
     <div class="status">
       {#if album.state === 'done'}
-        <Badge kind="ok">{album.replaced ? 'Replaced' : 'Added'}</Badge>
+        <Badge kind="ok">{lidarr ? 'Converted for Lidarr' : album.replaced ? 'Replaced' : 'Added'}</Badge>
       {:else if album.state === 'skipped'}
         <Badge>Skipped</Badge>
       {:else if editable && !duplicate}
@@ -70,14 +70,14 @@
         <span class="muted">Not looked up</span>
       {/if}
     </dd>
-    {#if album.state === 'done'}
+    {#if album.state === 'done' && !lidarr}
       <dt>Added as</dt>
       <dd><code>{album.placed}</code>{#if album.replaced}<span class="muted">{' · '}replaced the old copy</span>{/if}</dd>
       {#if album.rescan}
         <dt>Media server</dt>
         <dd class:muted={!album.rescan_error} class:warn={album.rescan_error}>{album.rescan}</dd>
       {/if}
-    {:else if album.folder && !album.state}
+    {:else if album.folder && !album.state && !lidarr}
       <dt>Goes to</dt>
       <dd><code>{album.folder}</code>{#if album.merged_into}<span class="muted">{' · '}into your existing <code>{album.merged_into}/</code> folder</span>{/if}</dd>
     {/if}
@@ -103,6 +103,7 @@
       <div class="muted small">
         {#if album.state === 'queued'}Waiting for the previous album to finish…
         {:else if album.state === 'processing'}Converting and tagging… {Math.round((album.progress || 0) * 100)}%
+        {:else if lidarr}Handing the album to Lidarr…
         {:else}Copying into your music folder…{/if}
       </div>
       <Progress value={album.state === 'processing' ? album.progress || 0 : null} />
