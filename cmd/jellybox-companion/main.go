@@ -116,7 +116,7 @@ func run() error {
 	}
 	watcher := &lidarr.Watcher{
 		Settings: a.LidarrSettings, Client: a.LidarrClient, Handled: a.LidarrHandled, Mark: a.MarkLidarrHandled, Log: log,
-		Roots: lidarr.MountRoots, Missing: a.LidarrMissing,
+		Roots: lidarr.MountRoots, Missing: a.LidarrMissing, Skipped: a.LidarrSkipped,
 		Sink: func(ctx context.Context, d lidarr.Download) (string, error) {
 			j, err := jm.FromLidarr(ctx, jobs.LidarrOrigin{
 				DownloadID: d.DownloadID, Title: d.Title, Artist: d.Artist, Album: d.Album, ReleaseID: d.ReleaseID, Tracks: d.Tracks,

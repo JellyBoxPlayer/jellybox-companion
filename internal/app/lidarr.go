@@ -43,6 +43,7 @@ type LidarrStatus struct {
 	ManualAs     string               `json:"manual_handoff_as,omitempty"`
 	Downloads    []lidarr.PathMapping `json:"downloads"`
 	Missing      string               `json:"missing_download,omitempty"`
+	Skipped      []lidarr.Skip        `json:"skipped,omitempty"`
 	Disabled     bool                 `json:"disabled,omitempty"`
 }
 
@@ -137,7 +138,7 @@ func (a *App) SetLidarr(ctx context.Context, s lidarr.Settings) (LidarrStatus, e
 		return LidarrStatus{}, err
 	}
 	a.lidarrMu.Lock()
-	a.lidarrHandoff, a.lidarrMissing = nil, ""
+	a.lidarrHandoff, a.lidarrMissing, a.lidarrSkipped = nil, "", nil
 	a.lidarrMu.Unlock()
 	return a.LidarrStatus(ctx), nil
 }
@@ -161,7 +162,7 @@ func checkWritable(dir string) error {
 
 func (a *App) DisconnectLidarr(ctx context.Context) error {
 	a.lidarrMu.Lock()
-	a.lidarrHandoff, a.lidarrMissing = nil, ""
+	a.lidarrHandoff, a.lidarrMissing, a.lidarrSkipped = nil, "", nil
 	a.lidarrMu.Unlock()
 	return a.Store.SetSetting(ctx, settingLidarr, lidarr.Settings{})
 }
@@ -270,7 +271,7 @@ func (a *App) LidarrStatus(ctx context.Context) LidarrStatus {
 		a.lidarrMu.Unlock()
 	}
 	a.lidarrMu.Lock()
-	st.Missing = a.lidarrMissing
+	st.Missing, st.Skipped = a.lidarrMissing, a.lidarrSkipped
 	a.lidarrMu.Unlock()
 	return st
 }
@@ -278,6 +279,12 @@ func (a *App) LidarrStatus(ctx context.Context) LidarrStatus {
 func (a *App) LidarrMissing(lidarrPath string) {
 	a.lidarrMu.Lock()
 	a.lidarrMissing = lidarrPath
+	a.lidarrMu.Unlock()
+}
+
+func (a *App) LidarrSkipped(skips []lidarr.Skip) {
+	a.lidarrMu.Lock()
+	a.lidarrSkipped = skips
 	a.lidarrMu.Unlock()
 }
 

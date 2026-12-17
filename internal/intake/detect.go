@@ -65,22 +65,65 @@ func Analyze(ctx context.Context, root string, prober audio.Prober) (Result, err
 	return res, nil
 }
 
-var discDir = regexp.MustCompile(`(?i)^(?:cd|disc|disk|dvd)\s*[-_. ]?\s*(\d{1,2})\b`)
+const discNum = `(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|iii|ii|iv|ix|viii|vii|vi|v|x|i)`
+
+var (
+	discAtStart = regexp.MustCompile(`(?i)^(?:cd|disc|disk|dvd)\s*[-_. ]?\s*` + discNum + `\b`)
+	discAtEnd   = regexp.MustCompile(`(?i)[\s\-_.(\[]+(?:cd|disc|disk)\s*[-_. ]?\s*` + discNum + `\s*[)\]]?\s*$`)
+)
+
+var discWords = map[string]int{
+	"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+	"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii": 8, "ix": 9, "x": 10,
+}
+
+func discValue(v string) int {
+	if n, err := strconv.Atoi(v); err == nil {
+		return n
+	}
+	return discWords[strings.ToLower(v)]
+}
+
+func discMarker(name string) (n int, rest string, ok bool) {
+	if m := discAtStart.FindStringSubmatch(name); m != nil {
+		n = discValue(m[1])
+		return n, "", n > 0
+	}
+	if loc := discAtEnd.FindStringSubmatchIndex(name); loc != nil {
+		n = discValue(name[loc[2]:loc[3]])
+		return n, strings.TrimSpace(name[:loc[0]]), n > 0
+	}
+	return 0, "", false
+}
 
 func discNumber(dir string) (int, bool) {
-	m := discDir.FindStringSubmatch(path.Base(dir))
-	if m == nil {
-		return 0, false
+	n, _, ok := discMarker(path.Base(dir))
+	return n, ok
+}
+
+func withoutDisc(title string) string {
+	if loc := discAtEnd.FindStringIndex(title); loc != nil && loc[0] > 0 {
+		return strings.TrimRight(strings.TrimSpace(title[:loc[0]]), " -–:")
 	}
-	n, _ := strconv.Atoi(m[1])
-	return n, n > 0
+	return title
+}
+
+func discOf(a Album) (n int, dir, key string, ok bool) {
+	if n, rest, ok := discMarker(path.Base(a.Dir)); ok {
+		parent := path.Dir(a.Dir)
+		return n, parent, parent + "\x00" + a.Kind + "\x00" + strings.ToLower(rest), true
+	}
+	if n, rest, ok := discMarker(a.Preview.Title); ok && rest != "" {
+		return n, a.Dir, a.Dir + "\x00" + a.Kind + "\x00" + strings.ToLower(rest) + "\x00" + strings.ToLower(a.Preview.Artist), true
+	}
+	return 0, "", "", false
 }
 
 func mergeDiscs(albums []Album) []Album {
 	var out []Album
-	byParent := map[string]int{}
+	byKey := map[string]int{}
 	for _, a := range albums {
-		n, ok := discNumber(a.Dir)
+		n, dir, key, ok := discOf(a)
 		if !ok {
 			out = append(out, a)
 			continue
@@ -91,9 +134,8 @@ func mergeDiscs(albums []Album) []Album {
 		for i := range a.Preview.Tracks {
 			a.Preview.Tracks[i].Disc = n
 		}
-		parent := path.Dir(a.Dir)
-		key := parent + "\x00" + a.Kind
-		if idx, seen := byParent[key]; seen {
+		a.Preview.Title = withoutDisc(a.Preview.Title)
+		if idx, seen := byKey[key]; seen {
 			m := &out[idx]
 			m.Sources = append(m.Sources, a.Sources...)
 			m.Preview.Tracks = append(m.Preview.Tracks, a.Preview.Tracks...)
@@ -106,8 +148,8 @@ func mergeDiscs(albums []Album) []Album {
 			}
 			continue
 		}
-		a.Dir = parent
-		byParent[key] = len(out)
+		a.Dir = dir
+		byKey[key] = len(out)
 		out = append(out, a)
 	}
 	for i := range out {

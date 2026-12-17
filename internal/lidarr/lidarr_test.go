@@ -228,7 +228,9 @@ func TestCueRip(t *testing.T) {
 		{[]string{"01.flac", "02.flac", "03.flac", "album.cue"}, false},
 		{[]string{"image.flac"}, false},
 		{[]string{"image.cue"}, false},
-		{[]string{"a/b/image.flac", "a/b/image.cue"}, false},
+		{[]string{"a/b/image.flac", "a/b/image.cue"}, true},
+		{[]string{"Band/Record/Record CD One/a.flac", "Band/Record/Record CD One/a.cue", "Band/Record/Record CD Two/b.flac", "Band/Record/Record CD Two/b.cue", "Band/Record/Scans/Front.jpg"}, true},
+		{[]string{"a/b/c/d/image.flac", "a/b/c/d/image.cue"}, false},
 	}
 	for _, c := range cases {
 		if got := CueRip(writeFiles(t, t.TempDir(), c.files...)); got != c.want {
@@ -262,12 +264,14 @@ func TestWatcherPicksUpStuckCueRipsOnce(t *testing.T) {
 
 	s := Settings{URL: srv.URL, Key: "key1"}
 	var missing []string
+	var skipped []Skip
 	handled := map[string]string{}
 	var got []Download
 	w := &Watcher{
 		Settings: func() Settings { return s },
 		Roots:    func() []string { return []string{dl} },
 		Missing:  func(p string) { missing = append(missing, p) },
+		Skipped:  func(s []Skip) { skipped = s },
 		Client:   func(s Settings) (*Client, error) { return New(s.URL, s.Key, "test") },
 		Handled: func(context.Context) map[string]string {
 			out := map[string]string{}
@@ -295,6 +299,19 @@ func TestWatcherPicksUpStuckCueRipsOnce(t *testing.T) {
 	}
 	if handled["CUE"] != "job-CUE" {
 		t.Fatalf("handled = %v", handled)
+	}
+	reasons := map[string]string{}
+	for _, sk := range skipped {
+		reasons[sk.DownloadID] = sk.Reason
+	}
+	want := map[string]string{"UNPARSED": ReasonNoAlbum, "TRACKS": ReasonNotCueRip, "ZIP": ReasonSingleFile}
+	if len(reasons) != len(want) {
+		t.Fatalf("skipped = %+v", skipped)
+	}
+	for id, r := range want {
+		if reasons[id] != r {
+			t.Errorf("%s skipped for %q, want %q", id, reasons[id], r)
+		}
 	}
 	if n := w.Check(context.Background()); n != 0 {
 		t.Fatalf("second check started %d", n)

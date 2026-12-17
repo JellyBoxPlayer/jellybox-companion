@@ -174,6 +174,8 @@ func MountRoots() []string {
 	return roots
 }
 
+const maxDepth = 3
+
 func CueRip(dir string) bool {
 	cues, tracks := 0, 0
 	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
@@ -182,7 +184,7 @@ func CueRip(dir string) bool {
 		}
 		rel, _ := filepath.Rel(dir, p)
 		if d.IsDir() {
-			if rel != "." && strings.Count(filepath.ToSlash(rel), "/") >= 1 {
+			if rel != "." && strings.Count(filepath.ToSlash(rel), "/") >= maxDepth {
 				return filepath.SkipDir
 			}
 			return nil
@@ -210,16 +212,32 @@ type Download struct {
 
 type Sink func(ctx context.Context, d Download) (string, error)
 
+type Skip struct {
+	DownloadID string `json:"download_id"`
+	Title      string `json:"title"`
+	Path       string `json:"path"`
+	Reason     string `json:"reason"`
+}
+
+const (
+	ReasonNoAlbum    = "Lidarr didn't match it to an album, so it can't be handed back."
+	ReasonSingleFile = "It's a single file, not a folder with a cue sheet."
+	ReasonNotCueRip  = "There's no cue sheet with a disc image in it, so it's left to Lidarr."
+)
+
 type Watcher struct {
 	Settings func() Settings
 	Roots    func() []string
 	Missing  func(lidarrPath string)
+	Skipped  func(skips []Skip)
 	Client   func(Settings) (*Client, error)
 	Handled  func(ctx context.Context) map[string]string
 	Mark     func(ctx context.Context, downloadID, jobID string) error
 	Sink     Sink
 	Log      *slog.Logger
 	Every    time.Duration
+
+	logged map[string]string
 }
 
 func (w *Watcher) Run(ctx context.Context) {
@@ -261,8 +279,32 @@ func (w *Watcher) Check(ctx context.Context) int {
 	}
 	handled := w.Handled(ctx)
 	started := 0
+	skips := []Skip{}
+	skip := func(q QueueItem, reason string) {
+		skips = append(skips, Skip{DownloadID: q.DownloadID, Title: q.Title, Path: q.OutputPath, Reason: reason})
+		if w.logged == nil {
+			w.logged = map[string]string{}
+		}
+		if w.logged[q.DownloadID] != reason {
+			w.logged[q.DownloadID] = reason
+			w.Log.Info("lidarr download not picked up", "download", q.DownloadID, "title", q.Title, "path", q.OutputPath, "reason", reason)
+		}
+	}
+	defer func() {
+		if w.Skipped != nil {
+			w.Skipped(skips)
+		}
+	}()
 	for _, q := range items {
-		if !q.Stuck() || handled[q.DownloadID] != "" || SingleFile(q.OutputPath) {
+		if !q.Stuck() || handled[q.DownloadID] != "" {
+			continue
+		}
+		if SingleFile(q.OutputPath) {
+			skip(q, ReasonSingleFile)
+			continue
+		}
+		if q.Album == nil {
+			skip(q, ReasonNoAlbum)
 			continue
 		}
 		var listing *Listing
@@ -287,6 +329,7 @@ func (w *Watcher) Check(ctx context.Context) int {
 			continue
 		}
 		if !CueRip(dir) {
+			skip(q, ReasonNotCueRip)
 			continue
 		}
 		d := Download{DownloadID: q.DownloadID, Title: q.Title, Dir: dir}
@@ -301,7 +344,7 @@ func (w *Watcher) Check(ctx context.Context) int {
 		}
 		jobID, err := w.Sink(ctx, d)
 		if err != nil {
-			w.Log.Warn("lidarr download not picked up", "download", q.DownloadID, "title", q.Title, "err", err)
+			skip(q, "The import didn't start: "+err.Error()+".")
 			continue
 		}
 		if err := w.Mark(ctx, q.DownloadID, jobID); err != nil {

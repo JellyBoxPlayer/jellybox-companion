@@ -111,6 +111,16 @@
           <p>Add your download folder to the companion, for example <code>- /srv/downloads:/downloads:ro</code> under <code>volumes</code>. It finds the downloads inside on its own.</p>
         </Notice>
       {/if}
+      {#if status.skipped?.length}
+        <Notice kind="info">
+          <p>Lidarr couldn't import these, and the companion left them alone:</p>
+          <ul class="skipped">
+            {#each status.skipped as s (s.download_id)}
+              <li><strong>{s.title}</strong>: {s.reason}</li>
+            {/each}
+          </ul>
+        </Notice>
+      {/if}
     </FormRow>
 
     <FormRow label="Connection" description="Lidarr: Settings → General → API Key. The companion looks for Lidarr at the usual addresses; type one only if it doesn't find it.">
@@ -165,6 +175,8 @@
 
 <style>
   form { max-width: 460px; }
+  .skipped { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+  .skipped li + li { margin-top: 0.2rem; }
   .pair { display: flex; gap: 0.5rem; align-items: flex-end; flex-wrap: wrap; }
   .pair :global(.field) { flex: 1 1 200px; }
   summary { cursor: pointer; margin-bottom: 0.75rem; color: var(--softer); }

@@ -114,7 +114,7 @@ type QueueItem struct {
 }
 
 func (q QueueItem) Stuck() bool {
-	if !strings.EqualFold(q.Status, "completed") || q.DownloadID == "" || q.OutputPath == "" || q.Album == nil {
+	if !strings.EqualFold(q.Status, "completed") || q.DownloadID == "" || q.OutputPath == "" {
 		return false
 	}
 	switch strings.ToLower(q.State) {

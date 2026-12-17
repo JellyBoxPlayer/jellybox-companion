@@ -54,6 +54,7 @@ type App struct {
 	lidarrMu      sync.Mutex
 	lidarrHandoff *lidarr.Handoff
 	lidarrMissing string
+	lidarrSkipped []lidarr.Skip
 
 	mu        sync.RWMutex
 	server    *media.Server
