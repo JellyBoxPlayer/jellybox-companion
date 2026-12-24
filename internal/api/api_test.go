@@ -111,8 +111,11 @@ func (c *client) tusUpload(name string, data []byte) string {
 		c.t.Fatalf("tus create = %d %s", code, raw)
 	}
 	loc := h.Get("Location")
+	if !strings.HasPrefix(loc, "/api/v1/uploads/") {
+		c.t.Fatalf("Location = %q, want a path without scheme or host so it works behind an https proxy", loc)
+	}
 	id := filepath.Base(loc)
-	code, raw, _ = c.do(http.MethodPatch, "/api/v1/uploads/"+id, data, map[string]string{
+	code, raw, _ = c.do(http.MethodPatch, loc, data, map[string]string{
 		"Tus-Resumable": "1.0.0", "Upload-Offset": "0", "Content-Type": "application/offset+octet-stream",
 	})
 	if code != http.StatusNoContent {
@@ -309,6 +312,29 @@ func TestSessionRenewsWhileUsed(t *testing.T) {
 	_, _, h = c.do(http.MethodGet, "/api/v1/session", nil, nil)
 	if !strings.Contains(h.Get("Set-Cookie"), "Max-Age=2592000") {
 		t.Fatalf("Set-Cookie = %q, want a renewed 30-day cookie", h.Get("Set-Cookie"))
+	}
+}
+
+func TestUploadInPiecesBehindAProxy(t *testing.T) {
+	c, _, music := newTestServer(t)
+	c.json(http.MethodPost, "/api/v1/signup", map[string]string{"username": "owner", "password": "long enough"}, http.StatusOK, nil)
+	c.json(http.MethodPut, "/api/v1/setup/libraries", map[string]any{"paths": []string{music}}, http.StatusOK, nil)
+
+	code, raw, h := c.do(http.MethodPost, "/api/v1/uploads/", []byte{}, map[string]string{
+		"Tus-Resumable": "1.0.0", "Upload-Length": "6",
+		"X-Forwarded-Proto": "https", "X-Forwarded-Host": "import.example.com",
+	})
+	loc := h.Get("Location")
+	if code != http.StatusCreated || !strings.HasPrefix(loc, "/api/v1/uploads/") {
+		t.Fatalf("create = %d %s, Location = %q", code, raw, loc)
+	}
+	for i, piece := range []string{"one", "two"} {
+		code, raw, h = c.do(http.MethodPatch, loc, []byte(piece), map[string]string{
+			"Tus-Resumable": "1.0.0", "Upload-Offset": strconv.Itoa(i * 3), "Content-Type": "application/offset+octet-stream",
+		})
+		if want := strconv.Itoa(i*3 + 3); code != http.StatusNoContent || h.Get("Upload-Offset") != want {
+			t.Fatalf("piece %d = %d %s, offset %q, want %q", i, code, raw, h.Get("Upload-Offset"), want)
+		}
 	}
 }
 

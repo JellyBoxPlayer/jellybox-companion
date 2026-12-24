@@ -1,6 +1,6 @@
 import * as tus from 'tus-js-client'
 
-const CHUNK = 32 * 1024 * 1024
+const CHUNK = 1024 * 1024
 
 export function uploadFile(entry, onProgress) {
   return new Promise((resolve, reject) => {

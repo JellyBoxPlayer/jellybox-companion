@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -25,7 +26,22 @@ func (s *Server) upload(c *gin.Context) {
 		}
 	}
 	c.Request = c.Request.WithContext(uploads.WithOwner(c.Request.Context(), p.id))
-	http.StripPrefix(uploadsPath, s.tus).ServeHTTP(c.Writer, c.Request)
+	http.StripPrefix(uploadsPath, s.tus).ServeHTTP(relativeLocation{c.Writer}, c.Request)
+}
+
+type relativeLocation struct {
+	http.ResponseWriter
+}
+
+func (w relativeLocation) WriteHeader(status int) {
+	if u, err := url.Parse(w.Header().Get("Location")); err == nil && u.Host != "" {
+		w.Header().Set("Location", u.EscapedPath())
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w relativeLocation) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
 }
 
 type createJobRequest struct {
